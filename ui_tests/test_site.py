@@ -104,3 +104,16 @@ def test_template_is_labelled(monkeypatch):
     next(b for b in app.button if b.label == "Объясни этот счёт").click().run()
     assert not app.exception
     assert any(h.value == "Шаблон, без ИИ" for h in app.subheader)
+
+
+def test_first_screen_and_navigation():
+    app = AppTest.from_file("app.py", default_timeout=45).run()
+    markup = "".join(h.proto.body for h in app.get("html"))
+    assert "Куда ушли деньги?" in markup
+    assert "Перетащите CSV сюда" in markup and "Выбрать файл" in markup
+    assert "stAppDeployButton" in markup and "traceNav" in markup
+    assert app.button[0].label == "Демо-данные"
+    app.button[0].click().run()
+    assert not app.exception
+    assert "Куда ушли деньги?" not in "".join(h.proto.body for h in app.get("html"))
+    assert app.session_state["revision"] == 1
