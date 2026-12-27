@@ -187,7 +187,7 @@ def assistant(result, account):
     state = st.session_state
     st.markdown("#### ИИ-следователь")
     score = dict(zip(result.accounts.account, result.accounts.score))[account]
-    wait = ("Объяснение пишет ИИ на этом ноутбуке, обычно около 40 секунд." if score >= HIGH_FROM else
+    wait = ("Объяснение пишет ИИ на этом ноутбуке, обычно около 40 секунд, в первый раз до полутора минут." if score >= HIGH_FROM else
             "Риск счёта не высокий, поэтому объяснение готово сразу, без ИИ.")
     st.caption(wait + " Ответ на вопрос: около 3 секунд, первый до 15.")
     explain = st.button("Объясни этот счёт", icon=":material/auto_awesome:")
