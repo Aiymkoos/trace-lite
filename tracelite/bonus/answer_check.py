@@ -20,7 +20,11 @@ BLAME = re.compile(
     r"мошен|преступ|винов|блокир|блокн|замор[ао]ж|замороз|арест|украл|украд|краж|крад[её]|похи[тщ]|хищен|отмы[вт]|"
     r"обнал|дроп|афер|жулик|соучаст|сообщни|полиц|обман|кримин|ограб|незаконн|уголовн|наказ|закры[тв]|"
     r"\bвор(?:а|у|ом|ы|ов|ам|ами|ах)?\b|воров[аск]|ұрла|алаяқ|қылмыс|кінәл|"
-    r"злоумышл|наруш\w*\s+(?:\w+\s+)?закон|\bв\s+суд\b", re.IGNORECASE)
+    r"злоумышл|наруш\w*\s+(?:\w+\s+)?закон|\bв\s+суд\b|"
+    # Оправдывать и судить о человеке тоже нельзя: модель писала «можно доверять владельцу» и «счёт безопасен».
+    r"опасн|опасен|довер[яи]|\bверить\b|честн|\bчист(?:а|ый|ая|ое|ые)?\b|"
+    r"плох\w+\s+человек|\bспециально\b|нарочно|намеренно|умышленн",
+    re.IGNORECASE)
 
 BIG_WORDS = {"тыс": 1_000, "тысяч": 1_000, "млн": 1_000_000, "миллион": 1_000_000,
              "млрд": 1_000_000_000, "миллиард": 1_000_000_000}
@@ -43,7 +47,8 @@ MEASURE = re.compile(r"(?<![\w.,:])(\d+(?:[.,]\d+)?)(?![\w:])(?:[\s\-]*(?:"
 SUM_FROM = 10_000  # такое число и без знака ₸ может быть только суммой
 MONEY_VERB = re.compile(r"(?:ушл|приш|получ|отправ)\w*\s+$", re.IGNORECASE)  # «пришло 100» это тоже сумма
 
-DATE_WORDS = re.compile(rf"(\d{{1,2}})\s+({'|'.join(MONTHS)})", re.IGNORECASE)
+# Год после месяца: «24 ноября 2026». Но в «24 ноября 2000 ₸» это сумма, а не год.
+DATE_WORDS = re.compile(rf"(\d{{1,2}})\s+({'|'.join(MONTHS)})(?:\s+(20\d{{2}})\b(?!\s*(?:{UNITS['₸']})))?", re.IGNORECASE)
 DATE_DIGITS = re.compile(r"\b(\d{1,2})\.(\d{2})\.(\d{4})\b")
 DATE_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 TIME = re.compile(r"\b\d{1,2}:\d{2}\b")
@@ -55,12 +60,17 @@ SCORE = re.compile(
 LEVEL = re.compile(
     r"(низк|средн|высок)\w*\s+(?:уров\w+\s+)?(?:риск|оценк)(?:\w*\s+у\s+сч[её]та\b)?|"
     r"(?:риск|оценк)\w*(?:\s+\w+){0,3}?\W+(низк|средн|высок)", re.IGNORECASE)
-NO_ANSWER = re.compile(r"В данных нет ответа[^.!?\n]*[.!?]?", re.IGNORECASE)
+# «Подозрительный перевод» и «без признаков риска» сверяем с уровнем так же, как «высокий риск».
+ALARM = re.compile(r"(признак\w*\s+риска|подозрительн\w*|тревожн\w*|необычн\w*)", re.IGNORECASE)
+NOT = re.compile(r"\b(?:нет|не|без|ни|отсутств\w+)\b", re.IGNORECASE)
+CLAUSE = re.compile(r"[,;:—–]")
+EVERY = re.compile(r"\b(?:об[ае]|обоих|обеих|все|всех|кажд\w+)\b(?:\s+(?:\w+\s+){0,2}?(сч[её]т))?", re.IGNORECASE)
+NO_ANSWER = re.compile(r"(?:Нет данных [^.!?\n]*[.!?]\s*)?В данных нет ответа[^.!?\n]*[.!?]?", re.IGNORECASE)
 
 # Счета в предложении заранее помечаем: «<ACC0148> отправил 464900 ₸ на <ACC0162>».
 MARK, ON = r"<([^<>]+)>", r"\bна\s+(?:сч[её]т\s+)?"
 SENT = r"(?:отправ\w+|перев[её]л\w*|перечисл\w+)"
-TRANSFER = re.compile(rf"{MARK}\s+{SENT}([^<]*?){ON}{MARK}", re.IGNORECASE)
+TRANSFER = re.compile(rf"{MARK}\s+{SENT}((?:(?!\bна\s+(?:этот\s+)?сч[её]т\b(?!\s*<))[^<])*?){ON}{MARK}", re.IGNORECASE)
 SENDER = re.compile(rf"\b(?:от|со?\s+сч[её]та)\s+{MARK}|{MARK}\s+{SENT}", re.IGNORECASE)
 RECEIVER = re.compile(rf"(?<!внимание ){ON}{MARK}|{MARK}\s+получил", re.IGNORECASE)
 # «Перевели» и «получили» сюда не входят: во множественном числе говорят о других счетах.
@@ -73,6 +83,22 @@ ROLE = re.compile(rf"{MARK}\W+(?:(?:это|был[аи]?|является|зде
 SUBJECT = re.compile(r"((?:\bу|риск\w*|оценк\w*)\s+сч[её]та\b(?!\s*#)|\bсч[её]т\s+имеет)|"
                      rf"({ROLES})|(?:операци|перевод|#)", re.IGNORECASE)
 
+# Слова для check_comparisons.
+LARGEST = re.compile(r"\bсам\w+\s+(?:больш|крупн)|крупнейш|наибольш", re.IGNORECASE)
+IN_CASE = re.compile(r"цепочк|круг|сери|схем|\bдел[аеоу]\b", re.IGNORECASE)
+# «Проверить первой операцию T000806» сюда не подходит: это совет, с чего начать.
+PLACE = re.compile(r"\b(перв|последн)(?:\w+\s+(шаг|звен)|\w+\s+перевод|(?:ая|яя)\s+операци)", re.IGNORECASE)
+ADVICE = re.compile(r"провер|нач[аи]", re.IGNORECASE)
+PAUSE = re.compile(r"\bчерез(?:\s+\d+\s+(?:минут|час|д(?:ень|ня|ней)\b)\w*)+", re.IGNORECASE)
+MOST = re.compile(r"\bбольше\s+все(?:х|го)\b", re.IGNORECASE)
+FROM_MANY = re.compile(r"\b(?:получ|приш|поступ)[^.,;]*?\bот\s+(\d+)\s+(?:разн\w+\s+)?счет", re.IGNORECASE)
+SAME = re.compile(r"одинаков", re.IGNORECASE)
+SAME_FROM = 0.9  # суммы «почти одинаковые», если меньшая не ниже 90% большей
+GOT_SHARE = re.compile(r"\bполучил\w*\s+(?:\w+\s+)?\d+\s*%", re.IGNORECASE)
+GOT = re.compile(r"входящ|\bполучил|\bприш[ёел]", re.IGNORECASE)
+SENT_ON = re.compile(r"отправ|вывел|вывод|\bуш[ёел]|перев[её]л|исходящ", re.IGNORECASE)
+SEVERAL = re.compile(r"\b(?:[2-9]|\d{2,})\s+(?:[^\W\d]+\s+){0,3}перевод", re.IGNORECASE)
+
 
 @dataclass
 class Operation:
@@ -83,6 +109,10 @@ class Operation:
     date: str   # «24.11»
     accounts: set  # отправитель, получатель и все счета того же дела
     reasons: str   # причины тоже относятся к операции: «чуть ниже 50 000 ₸», «вернулись на ACC0188»
+    pauses: set    # сколько прошло после прошлого шага дела: «через 27 минут»
+    own_places: set  # то же самое среди всех переводов счёта, а не внутри дела
+    places: set    # {"перв"} или {"последн"}, если с операции дело началось или на ней закончилось
+    sent_on: bool  # в этом деле отправитель сначала сам получил деньги, то есть переслал их дальше
     line: str      # готовая строка для экрана: что было на самом деле
 
 
@@ -97,29 +127,38 @@ class Facts:
     roles: dict       # счёт -> его роли: общая и в каждом деле
     received: set     # суммы, которые приходили на счёт: по одной, по делам и всего
     sent: set         # суммы, которые уходили со счёта
+    top_senders: dict    # кто перевёл счёту больше всех: счёт -> сумма
+    top_receivers: dict  # кому счёт отправил больше всего
+    sender_counts: set   # от скольких счетов пришли деньги: всего и в каждом деле
 
 
 def check_answer(text, facts):
     """Список проблем. Пустой список значит, что ответ можно показать."""
-    if not re.search(f"[{ALPHABET}]", text, re.IGNORECASE):
+    foreign = set(re.findall("[әғқңөұүһі]", text.lower())) - set(facts.text.lower())  # в фактах может быть «Өскемен»
+    if foreign or not re.search(f"[{ALPHABET}]", text, re.IGNORECASE):
         return ["нужен ответ по-русски"]
     problems = []
     if len(text) > c.AI_MAX_LETTERS:
         problems.append(f"ответ длиннее {c.AI_MAX_LETTERS} знаков")
     if BLAME.search(text):
-        problems.append("нельзя никого обвинять и советовать наказание")
+        problems.append("нельзя никого обвинять, оправдывать и советовать наказание")
     if not find_names(text, facts.operations) and not NO_ANSWER.fullmatch(text.strip()):
         problems.append("не названа ни одна операция из фактов")
+    if "?" in text:
+        problems.append("вместо ответа вопрос")
+    if NO_ANSWER.search(text) and not NO_ANSWER.fullmatch(text.strip()):
+        problems.append("сразу и ответ, и «в данных нет ответа»")
     simple = simplify_numbers(text)
     if NUMBER_WORDS.search(simple):
         problems.append("число написано словами, его нельзя проверить")
     extra = find_extra(text, facts.text)
     if extra:
         problems.append("в фактах нет: " + ", ".join(extra))
+    mentioned = find_names(simple, facts.risks)
     before = []  # о чём говорили в прошлых предложениях: «Операция T000744 крупная. Её оценка 100»
     for sentence in re.split(r"(?<=[.!?])\s+|\n+", simple):
         before = find_names(sentence, facts.risks) or before
-        problems += check_risk(sentence, before, facts) + check_meaning(sentence, facts)
+        problems += check_risk(sentence, before, facts, mentioned) + check_meaning(sentence, facts)
     return list(dict.fromkeys(problems))
 
 
@@ -149,7 +188,7 @@ def read_tokens(text):
     Факты и ответ читаем одной и той же функцией, поэтому сравнивать их честно.
     """
     names, numbers = set(), set()
-    for token in re.findall(r"\d{1,2}:\d{2}|\d+[.,]\d+|\w+", without_dates(text)):
+    for token in re.findall(r"\d{1,2}:\d{2}|\d+[.,]\d+|\w+", without_dates(text, keep_year=True)):
         if re.fullmatch(r"\d+([.,]\d+)?", token):
             numbers.add(to_number(token))
         elif re.search(r"\d", token) or not re.fullmatch(f"[{ALPHABET}_]+", token, re.IGNORECASE):
@@ -160,15 +199,16 @@ def read_tokens(text):
 def read_dates(text):
     """«24 ноября», «24.11.2026» и «2026-11-24» это один и тот же день «24.11»."""
     months = [month.lower() for month in MONTHS]
-    found = {f"{int(d)}.{months.index(m.lower()) + 1:02d}" for d, m in DATE_WORDS.findall(text)}
+    found = {f"{int(d)}.{months.index(m.lower()) + 1:02d}" for d, m, _ in DATE_WORDS.findall(text)}
     found |= {f"{int(d)}.{m}" for d, m, _ in DATE_DIGITS.findall(text)}
     return found | {f"{int(d)}.{m}" for _, m, d in DATE_ISO.findall(text)}
 
 
-def without_dates(text):
-    """Дни и месяцы уже проверены как даты. Год оставляем: он сверяется как обычное число."""
-    text = DATE_WORDS.sub(" ", text)
-    return DATE_ISO.sub(r" \1 ", DATE_DIGITS.sub(r" \3 ", text))
+def without_dates(text, keep_year=False):
+    """Дни и месяцы проверяются как даты, а год как обычное число. Среди сумм года быть не должно."""
+    text = DATE_WORDS.sub(r" \3 " if keep_year else " ", text)
+    text = DATE_DIGITS.sub(r" \3 " if keep_year else " ", text)
+    return DATE_ISO.sub(r" \1 " if keep_year else " ", text)
 
 
 def read_measures(text):
@@ -204,21 +244,31 @@ def to_number(text):
 
 # ---------- Одно предложение: относится ли сказанное к тому, что названо ----------
 
-def check_risk(sentence, named, facts):
+def check_risk(sentence, named, facts, mentioned):
     """Оценка и уровень должны быть у того, о ком речь: named, а если никто не назван, у самого счёта."""
     if not named or re.search(r"\bсч[её]т", sentence, re.IGNORECASE):
         named = [*named, facts.account]
     rest = any_of({facts.account}).sub(" ", sentence)
     rest = any_of(facts.risks).sub(" # ", any_of(facts.operations).sub(" операции ", rest))
     problems = []
-    for match in [*SCORE.finditer(rest), *LEVEL.finditer(rest)]:
+    every = EVERY.search(sentence)  # «оба перевода с высоким риском»: значит, у каждого, кто назван в ответе
+    group = [x for x in mentioned if every and x in (facts.accounts if every[1] else facts.operations)]
+    for match in [*SCORE.finditer(rest), *LEVEL.finditer(rest), *ALARM.finditer(rest)]:
         about_account = is_about_account(rest[:match.end()], facts)
         risks = [facts.risks[name] for name in ([facts.account] if about_account else named)]
         said = next(filter(None, match.groups())).lower()
-        if said.isdigit() and int(said) not in [score for score, _ in risks]:
-            problems.append(f"оценка {said} неверная")
-        if not said.isdigit() and not any(level.startswith(said) for _, level in risks):
-            problems.append(f"неверный уровень риска «{match[0].strip()}»")
+        if said.isdigit():
+            if int(said) not in [score for score, _ in risks]:
+                problems.append(f"оценка {said} неверная")
+            continue
+        enough = any
+        if group and not about_account:
+            risks, enough = [facts.risks[x] for x in group], all
+        clause = CLAUSE.split(rest[:match.start()])[-1] + CLAUSE.split(rest[match.start():])[0]
+        denied = bool(NOT.search(clause))  # «признаков риска нет», «не связан с высоким риском»
+        alarm = ALARM.fullmatch(match[0])
+        if not enough((level != c.LEVEL_LOW if alarm else level.startswith(said)) != denied for _, level in risks):
+            problems.append(f"неверный уровень риска «{match[0].strip()}{' нет' if denied else ''}»")
     return problems
 
 
@@ -235,7 +285,7 @@ def check_meaning(sentence, facts):
     moves = read_moves(marked, facts)
     problems = [f"у {account} другая роль, не {role}" for account, role in ROLE.findall(marked)
                 if role.lower() not in facts.roles.get(account, ())]
-    problems += check_sums(moves, ids, facts)
+    problems += check_sums(moves, ids, facts) + check_comparisons(marked, ids, facts)
     if not ids:
         return problems + check_direction(marked, ids, facts)
     sums = read_sums(any_of([*facts.accounts, *facts.operations]).sub(" ", sentence))
@@ -243,6 +293,10 @@ def check_meaning(sentence, facts):
               if {(t.receiver, "получал", t.amount), (t.sender, "отправлял", t.amount)} & moves]
     # Итог нескольких переводов («всего получил 285 000 ₸») ни к одной операции не относится.
     sums -= {x for who, _, x in moves if who == facts.account} - {facts.operations[i].amount for i in by_sum}
+    if MOST.search(sentence):
+        sums -= {*facts.top_senders.values(), *facts.top_receivers.values()}
+    if SEVERAL.search(sentence):  # «5 переводов (T000689–T000693) на сумму 502 300 ₸»
+        sums -= known_totals(facts)
     # «Получил 464 900 ₸ и отправил 444 100 ₸ (T000748)»: первая сумма называет свою операцию, T000744.
     # Но сумма самой T000748 тоже должна быть, иначе «отправил 464 900 ₸ (T000748)» сошло бы за правду.
     if sums & {facts.operations[i].amount for i in ids}:
@@ -255,7 +309,8 @@ def check_direction(marked, ids, facts):
     known = [facts.operations[i] for i in ids] or list(facts.operations.values())
     problems = []
     for sender, middle, receiver in TRANSFER.findall(marked):
-        if not any((t.sender, t.receiver) == (sender, receiver) and read_sums(middle) <= {t.amount} for t in known):
+        sums = read_sums(middle) - (known_totals(facts) if SEVERAL.search(middle) else set())
+        if not any((t.sender, t.receiver) == (sender, receiver) and sums <= {t.amount} for t in known):
             problems.append(f"в фактах нет такого перевода от {sender} на {receiver}")
     senders = {a or b for a, b in SENDER.findall(marked)} - {t.sender for t in known}
     receivers = {a or b for a, b in RECEIVER.findall(marked)} - {t.receiver for t in known}
@@ -283,6 +338,63 @@ def check_sums(moves, ids, facts):
     foreign = {t.amount for t in named if facts.account not in (t.sender, t.receiver)}
     return [f"счёт не {verb} {money(x)}" for who, verb, x in sorted(moves)
             if who == facts.account and x not in known[verb] | foreign]
+
+
+def known_totals(facts):
+    """Суммы из фактов, которых нет ни у одной операции: это итоги нескольких переводов."""
+    return {x for x, unit in read_all(facts.text)[3] if unit == "₸"} - {t.amount for t in facts.operations.values()}
+
+
+def check_comparisons(marked, ids, facts):
+    """Сравнения, которые модель любит добавлять от себя. Всё это примеры из настоящих ответов."""
+    named, me, problems = [facts.operations[i] for i in ids], facts.account, []
+    # «T000808 это самый большой перевод в цепочке»: среди всех операций, а без слова «цепочка» среди таких же.
+    if named and LARGEST.search(marked):
+        outgoing = named[0].sender == me
+        rivals = [t.amount for t in facts.operations.values()
+                  if IN_CASE.search(marked) or (t.sender if outgoing else t.receiver) == me]
+        if max(t.amount for t in named) < max(rivals, default=0):
+            problems.append("самый большой перевод другой")
+    # «Больше всех перевёл ACC0108», «больше всего отправил на ACC0060».
+    if MOST.search(marked):
+        receivers = {a or b for a, b in RECEIVER.findall(marked)} - {me}
+        others = set(re.findall(MARK, marked)) - {me} - receivers
+        me_first = re.search(rf"<{me}>\s+{SENT}\s+больше\s+всех", marked, re.IGNORECASE)  # а спрашивали, кто ему
+        if me_first or receivers - set(facts.top_receivers) or others - set(facts.top_senders):
+            problems.append("больше всех перевёл или получил другой счёт")
+    # «Получил 273 600 ₸ от 11 счетов», хотя их собрал с 11 счетов другой счёт, а сюда пришёл один перевод.
+    for match in FROM_MANY.finditer(marked):
+        before = re.findall(MARK, marked[:match.start()])
+        if (not before or before[-1] == me) and int(match[1]) not in facts.sender_counts:
+            problems.append(f"деньги пришли не от {match[1]} счетов, а от {max(facts.sender_counts)}")
+    # «16 переводов почти на одинаковые суммы» и «каждый чуть ниже 200 000 ₸», хотя там от 141 000 до 412 000 ₸.
+    compared = [t for t in (named if len(named) > 2 else facts.operations.values()) if me in (t.sender, t.receiver)]
+    sums = [t.amount for t in compared]
+    if SAME.search(marked) and sums and min(sums) < SAME_FROM * max(sums):
+        problems.append("суммы переводов не одинаковые")
+    if EVERY.search(marked) and "чуть ниже" in marked and not all("чуть ниже" in t.reasons for t in compared):
+        problems.append("чуть ниже круглой границы не все суммы")
+    # «Через 13 минут он отправил дальше (T000748)», хотя 13 минут прошло перед другим шагом.
+    known = {x for t in named for pause in t.pauses for x in read_measures(pause)}
+    for pause in PAUSE.findall(marked):
+        if named and not read_measures(pause) <= known:
+            problems.append(f"{pause.strip()}: у {', '.join(ids)} другое время после прошлого шага")
+    # «Деньги ушли дальше через минуту (T000213)», хотя это другой перевод чужой ночной серии.
+    if named and "дальше" in marked and not any(
+            t.sent_on for t in facts.operations.values() if t in named or t.sender == me):
+        problems.append(f"{', '.join(ids)}: это не те же деньги, дальше их не отправляли")
+    # «T000744 это первый перевод в цепочке», хотя он второй. Без слова «цепочка» считаем среди всех переводов счёта.
+    for word, step in PLACE.findall(marked):
+        in_case = step or IN_CASE.search(marked)
+        if named and (in_case or not ADVICE.search(marked)) and not any(
+                word.lower() in (t.places if in_case else t.own_places) for t in named):
+            problems.append(f"{', '.join(ids)}: это не {'первый' if word.lower() == 'перв' else 'последний'} "
+                            f"{'шаг дела' if in_case else 'перевод счёта'}")
+    # «T000806 это входящий перевод, 97% полученного»: проценты в фактах только про деньги, отправленные дальше.
+    came = GOT.search(marked) or named and all(t.receiver == me for t in named)
+    if "%" in marked and (GOT_SHARE.search(marked) or came and not SENT_ON.search(marked)):
+        problems.append("не пиши про проценты: это доля денег, которые ушли дальше, а не пришли")
+    return problems
 
 
 def check_operations(sentence, sums, ids, facts):

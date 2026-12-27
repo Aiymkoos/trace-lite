@@ -1,14 +1,22 @@
-"""Настоящую модель тесты не вызывают: её место занимают поддельные ответы."""
+"""«Объясни»: проверка ответа модели и запрос к Ollama. Настоящую модель тесты не вызывают, ответы поддельные.
+
+Настоящие ответы модели проверяет test_real_answers.py, вопросы о счёте test_topics.py.
+"""
+import itertools
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
+from tracelite import config as c
 from tracelite.api import ask, explain
+from tracelite.bonus import assistant
 from tracelite.bonus.answer_check import check_answer, read_all
-from tracelite.bonus.assistant import ModelError, collect_facts, template_text
+from tracelite.bonus.assistant import ModelError, read_answer
+from tracelite.bonus.facts import collect_facts, template_text
 
 ACCOUNT = "ACC0162"
 GOOD = ("Счёт ACC0162 был посредником в деле D05. В 12:14 на него пришло 464 900 ₸ от ACC0148, "
@@ -49,6 +57,8 @@ def test_good_answer_is_shown(main_analysis):
     "ACC0162 сделал 2 перевода: T000744 и T000748.", "У счёта два перевода: T000744 и T000748.",
     "Дата: 24.11.2026, операция T000744.", "24 ноября 2026 года пришли деньги (T000744).",
     "2026-11-24 пришли деньги (T000744).",
+    "464 900 ₸ пришло 24 ноября 2026 в 12:14 (T000744).",  # год после «пришло» это не сумма
+    "Отправлено 24 ноября 2026 года в 12:41 (T000748).", "Получено 24.11.2026 (T000744).",
     "В деле D05 5 переводов и 6 счетов, первым проверьте T000744.",
     "T000744: сумма в 46 раз выше обычной.", "Шаг 3 дела: T000748.",
     "Операция T000744 крупная. Её оценка 100, а у счёта 90.", "Оценка счёта 90 из 100, высокий риск (T000744).",
@@ -169,6 +179,7 @@ def test_invented_facts_are_rejected(text, extra, facts):
     ("Операция T000744 крупная. Оценка счёта 100.", "оценка 100 неверная"),
     ("Счёту 90 дней. Проверьте T000744.", "90 дней"),
     ("Перевод T000744 был 24 декабря.", "24.12"),
+    ("Отправлено 24 ноября 2025 (T000748).", "2 025"), ("Отправлено 24 ноября 2026 ₸ (T000748).", "2 026 ₸"),
     ("Со счёта ушло 100. Проверьте T000744.", "100 ₸"),
     ("Всё хорошо, проверять нечего.", "не названа ни одна операция"),
     ("Столица Франции Париж.", "не названа ни одна операция"),
@@ -202,11 +213,111 @@ def test_bad_style_is_rejected(text, facts):
     assert check_answer(text, facts)
 
 
+@pytest.mark.parametrize("text", [
+    "Счёт безопасен", "Счёт не опасный", "Это опасный счёт", "Владельцу можно доверять", "Владельцу нельзя верить",
+    "Владелец честный", "Он плохой человек", "Владелец сделал это специально", "Он намеренно разделил сумму",
+])
+def test_the_program_does_not_judge_people(text, facts):
+    """Оправдывать так же нельзя, как обвинять: решает человек."""
+    assert "нельзя никого обвинять" in "; ".join(check_answer(f"{text} (T000744).", facts))
+
+
+@pytest.mark.parametrize("account, text, problem", [
+    ("ACC0137", "T000808 это самый большой перевод в цепочке.", "самый большой перевод другой"),
+    ("ACC0126", "Самый крупный перевод на счёт был T000301: ACC0100 отправил 44 000 ₸.", None),
+    ("ACC0126", "Больше всех перевёл ACC0100: 44 000 ₸ (T000301).", None),
+    ("ACC0126", "Больше всех перевёл ACC0059: 20 500 ₸ (T000304).", "больше всех перевёл или получил другой счёт"),
+    ("ACC0105", "Счёт получил 273 600 ₸ от 11 счетов (T000319).", "деньги пришли не от 11 счетов, а от 1"),
+    ("ACC0126", "Счёт получил 285 000 ₸ от 11 счетов, проверьте T000319.", None),
+    ("ACC0162", "T000748: ACC0162 отправил 444 100 ₸ на ACC0218 через 27 минут.", None),
+    ("ACC0162", "T000748: ACC0162 отправил 444 100 ₸ на ACC0218 через 13 минут.", "другое время после прошлого шага"),
+    ("ACC0162", "T000744 это первый перевод в цепочке.", "это не первый шаг дела"),
+    ("ACC0162", "T000743 это первый перевод в цепочке, T000750 последний.", None),
+    ("ACC0162", "T000748 это последний шаг в цепочке.", "это не последний шаг дела"),
+    ("ACC0162", "ACC0148 отправил 464 900 ₸ на ACC0162 (T000744), это 96% полученного.", None),
+    ("ACC0162", "Счёт получил 96% полученного (T000744).", "не пиши про проценты"),
+    ("ACC0080", "Счёт отправил 5 переводов на ACC0090 на сумму 498 600 ₸, например T000396.", None),
+    ("ACC0162", "Куда ушли деньги? Проверьте T000748.", "вместо ответа вопрос"),
+    ("ACC0162", "Деньги ушли на ACC0218 (T000748). В данных нет ответа на этот вопрос.", "сразу и ответ"),
+    ("ACC0162", "Нет данных о владельце. В данных нет ответа на этот вопрос.", None),
+    ("ACC0033", "Суммы почти одинаковые: 197 000 ₸ (T000781) и 196 000 ₸ (T000788).", "суммы переводов не одинаковые"),
+    ("ACC0033", "Сумма чуть ниже круглой границы 200 000 ₸ для каждой операции (T000781).", "не все суммы"),
+    ("ACC0080", "Все суммы чуть ниже 100 000 ₸: T000396, T000397, T000399, T000400, T000402.", None),
+    ("ACC0126", "ACC0126 перевёл больше всех: 273 600 ₸ на ACC0105 (T000319).", "больше всех перевёл"),
+    ("ACC0080", "Суммы почти одинаковые: T000396, T000397, T000399, T000400, T000402.", None),
+    ("ACC0165", "Деньги ушли дальше через 1 минуту: T000213 (94 700 ₸ на ACC0130).", "дальше их не отправляли"),
+    ("ACC0162", "Деньги ушли дальше через 27 минут (T000748).", None),
+    ("ACC0144", "Первый перевод: T000367.", "T000367: это не первый перевод счёта"),
+    ("ACC0144", "Последний перевод: T000798.", "T000798: это не последний перевод счёта"),
+    ("ACC0144", "Первый перевод счёта: T000095, последний: T000987.", None),
+    ("ACC0144", "Первый шаг круга: T000367.", None),
+    ("ACC0162", "Бұл шот T000744 арқылы ақша алды.", "нужен ответ по-русски"),
+])
+def test_comparisons_and_order(main_analysis, account, text, problem):
+    """Все ошибки здесь из настоящих ответов: модель любит сравнивать и считать шаги сама."""
+    problems = "; ".join(check_answer(text, collect_facts(main_analysis, account)))
+    assert problem in problems if problem else problems == ""
+
+
+@pytest.mark.parametrize("account, text, honest", [
+    ("ACC0161", "Основная причина: 3 перевода с признаками риска (T000093).", False),
+    ("ACC0161", "Операция T000279 подозрительная.", False),
+    ("ACC0161", "Операция T000279 тревожная, её надо проверить.", False),
+    ("ACC0022", "Суммы переводов необычные (T000007).", False),
+    ("ACC0161", "Признаков риска нет, но своей истории у отправителя мало (T000093).", True),
+    ("ACC0161", "Тревожных операций у счёта нет, начать можно с T000093.", True),
+    ("ACC0162", "Операция T000744 подозрительная: звено цепочки.", True),
+    ("ACC0162", "Признаков риска нет, смотрите T000744.", False),
+    ("ACC0162", "Высокого риска у счёта нет (T000744).", False),
+    ("ACC0144", "Операции T000095 и T000367. Обе связаны с высоким риском.", False),
+    ("ACC0144", "Каждый перевод из T000095 и T000367 имеет высокий риск.", False),
+    ("ACC0144", "Операции T000367 и T000380 связаны с высоким риском.", True),
+    ("ACC0144", "Переводы T000095 и T000987. Оба не связаны с высоким риском.", True),
+])
+def test_words_about_risk(main_analysis, account, text, honest):
+    """«Подозрительный», «без признаков риска» и «оба» сверяются с оценкой, как и «высокий риск»."""
+    problems = check_answer(text, collect_facts(main_analysis, account))
+    assert any("неверный уровень риска" in problem for problem in problems) != honest, problems
+
+
+def test_start_with_the_operation_from_the_reason(main_analysis):
+    """У счёта оценка за одну операцию, а начать советовали с другой: так было у 8 счетов из 41."""
+    checked = 0
+    for account in main_analysis.accounts.itertuples():
+        named = re.findall(r"T\d+", " ".join(account.reasons))
+        if named:
+            checked += 1
+            facts = collect_facts(main_analysis, account.account).text
+            assert re.search(r"С чего начать проверку: операция (T\d+)", facts)[1] in named
+            assert re.search(r"(?:начните с операций:|Начать можно с) (T\d+)",
+                             template_text(main_analysis, account.account))[1] in named
+    assert checked == 41
+
+
+@pytest.mark.parametrize("account, line", [
+    ("ACC0144", "Первый перевод счёта: T000095, 5 ноября 2026, 07:17: ACC0144 отправил 7 310 ₸ на ACC0046; оценка 0."),
+    ("ACC0060", "Ночью (с 0 до 6 часов) переводов у счёта нет, например T000438 прошла в 15:30."),
+    ("ACC0078", "Ночью (с 0 до 6 часов) у счёта 5 переводов: T000212, T000213, T000214, T000215, T000216."),
+    ("ACC0126", "Деньги пришли от 11 счетов: 11 переводов, 285 000 ₸. "
+                "Больше всех перевёл ACC0100: 1 перевод на 44 000 ₸ (T000301)."),
+    ("ACC0105", "Причины: Получил 273 600 ₸, которые сборщик до этого собрал с 11 счетов."),
+    ("ACC0105", "Деньги со счёта не уходили: 0 переводов, 0 ₸."),
+    ("ACC0033", "Тревожных операций у счёта нет. С чего начать проверку: операция T000781, ACC0033 отправил 197 000 ₸ "
+                "на ACC0184. Причина: Сумма чуть ниже круглой границы 200 000 ₸."),
+    ("ACC0162", "- шаг 3, T000748, 12:41: ACC0162 отправил 444 100 ₸ на ACC0218 (через 27 минут после T000744)"),
+])
+def test_facts_are_written_in_full(main_analysis, account, line):
+    """Маленькая модель понимает только полные фразы, поэтому всё, о чём её спрашивают, посчитано заранее."""
+    assert line in collect_facts(main_analysis, account).text.replace("\u00a0", " ").splitlines()
+
+
 def test_second_attempt_can_fix_the_answer(main_analysis):
     model = FakeModel("Деньги ушли на ACC0999.", GOOD)
     result = explain(main_analysis, ACCOUNT, model)
     assert result.source == "model" and result.text == GOOD
-    assert "ACC0999" in model.asked[1][-1]["content"]  # модели сказали, в чём ошибка
+    system, asked = model.asked[1]
+    assert "ACC0999" in asked["content"]  # модели сказали, в чём ошибка
+    assert "Деньги ушли на" not in asked["content"].split(assistant.RETRY)[1]  # но сам неверный ответ не показали
 
 
 def test_two_bad_answers_give_the_template(main_analysis):
@@ -232,39 +343,24 @@ def test_unavailable_model_is_asked_once(main_analysis):
     assert explain(main_analysis, ACCOUNT, model).note == "ИИ не успел ответить." and len(model.asked) == 1
 
 
-def test_question_about_unknown_account_does_not_reach_the_model(main_analysis):
-    model = FakeModel(GOOD)
-    result = ask(main_analysis, ACCOUNT, "Как счёт связан с ACC9999?", model)
-    assert model.asked == [] and "нет ответа" in result.text and result.source == "template"
-
-
-def test_question_about_an_operation_outside_the_first_twenty(main_analysis):
-    """У магазина 35 операций, а в факты входят 20. Названную в вопросе операцию добавляем всегда."""
-    assert "T000449" not in collect_facts(main_analysis, "ACC0006").text
-    model = FakeModel("По T000449 счёт ACC0006 получил 7 130 ₸ от ACC0078.")
-    result = ask(main_analysis, "ACC0006", "Расскажи про операцию T000449", model)
-    assert result.source == "model" and "ACC0078 отправил 7 130 ₸ на ACC0006" in model.asked[0][1]["content"]
-    result = ask(main_analysis, "ACC0006", "Расскажи про операцию T000449", FakeModel(ModelError("ИИ не запущен.")))
-    assert "ACC0078 отправил 7 130 ₸ на ACC0006" in result.text  # ответ есть и без ИИ
-
-
 def test_case_of_letters_does_not_matter(main_analysis):
-    model = FakeModel("Счёт acc0162 получил 464 900 ₸ от ACC0148 (t000744).")
-    result = ask(main_analysis, ACCOUNT, "Что с acc0148 и t000744?", model)
-    assert "Что с ACC0148 и T000744?" in model.asked[0][1]["content"]
+    result = explain(main_analysis, ACCOUNT, FakeModel("Счёт acc0162 получил 464 900 ₸ от ACC0148 (t000744)."))
     assert result.source == "model" and result.text == "Счёт ACC0162 получил 464 900 ₸ от ACC0148 (T000744)."
+
+
+@pytest.mark.parametrize("account", ["ACC0109", "ACC0133"])  # низкий и средний риск
+def test_account_without_high_risk_is_explained_at_once(main_analysis, account):
+    for model in (FakeModel(GOOD), FakeModel(ModelError("ИИ не запущен."))):
+        for result in (explain(main_analysis, account, model), ask(main_analysis, account, " ", model)):
+            assert model.asked == [] and result.source == "template"
+            assert result.text == template_text(main_analysis, account)
+            assert result.note == "Объяснение без ИИ: у счёта нет высокого риска."
 
 
 def test_answer_remembers_its_account(main_analysis):
     for model in (FakeModel(GOOD), FakeModel(ModelError("ИИ не запущен."))):
         assert explain(main_analysis, ACCOUNT, model).account == ACCOUNT
     assert ask(main_analysis, ACCOUNT, "Кто такой ACC9999?", FakeModel(GOOD)).account == ACCOUNT
-
-
-def test_question_reaches_the_model(main_analysis):
-    model = FakeModel(GOOD)
-    assert ask(main_analysis, ACCOUNT, "Кому ушли деньги?", model).source == "model"
-    assert "Кому ушли деньги?" in model.asked[0][1]["content"]
 
 
 def test_templates_pass_the_same_check(main_analysis):
@@ -277,6 +373,14 @@ def test_templates_pass_the_same_check(main_analysis):
 def test_thinking_is_removed(main_analysis):
     result = explain(main_analysis, ACCOUNT, FakeModel(f"<think>ACC0999?</think>\n{GOOD}"))
     assert result.text == GOOD
+
+
+@pytest.mark.parametrize("content, text", [
+    (json.dumps({"answer": f" {GOOD}\n"}), GOOD), (GOOD, GOOD), ('{"answer": "оборв', '{"answer": "оборв'),
+    ('{"other": 1}', '{"other": 1}'), ('{"answer": 5}', '{"answer": 5}'), ("[]", "[]"),
+])
+def test_reading_the_form(content, text):
+    assert read_answer(content) == text
 
 
 def test_numbers_and_names_are_read_separately():
@@ -319,7 +423,38 @@ def ollama_double(monkeypatch):
 def test_request_to_ollama(main_analysis, ollama_double):
     assert explain(main_analysis, ACCOUNT).source == "model"
     assert ollama_double["path"] == "/api/chat"
-    assert ollama_double["body"]["model"] == "проверка" and ollama_double["body"]["stream"] is False
+    body = ollama_double["body"]
+    assert body["model"] == "проверка" and body["stream"] is False and body["think"] is False
+    assert body["format"]["required"] == ["answer"]  # без формы qwen3:4b рассуждает вслух и не успевает ответить
+
+
+def test_topic_request_to_ollama(main_analysis, ollama_double):
+    ollama_double["reply"] = json.dumps({"message": {"content": json.dumps({"answer": "ночь"})}})
+    assert ask(main_analysis, ACCOUNT, "Что было ночью?").note == "Тема вопроса: ночь."
+    assert "ночь" in ollama_double["body"]["format"]["properties"]["answer"]["enum"]
+
+
+def test_answer_in_the_form(main_analysis, ollama_double):
+    ollama_double["reply"] = json.dumps({"message": {"content": json.dumps({"answer": GOOD})}})
+    assert explain(main_analysis, ACCOUNT).text == GOOD
+
+
+def test_memory_is_freed_from_time_to_time(ollama_double, monkeypatch):
+    """Ollama помнит каждый запрос, и на 16 ГБ памяти это быстро кончается."""
+    monkeypatch.setattr(assistant, "REQUESTS", itertools.count(1))
+    kept = []
+    for _ in range(2 * c.AI_UNLOAD_EVERY):
+        assistant.ask_ollama([{"content": "Факты"}])
+        kept.append(ollama_double["body"]["keep_alive"])
+    assert [number for number, keep in enumerate(kept, start=1) if keep == 0] == [c.AI_UNLOAD_EVERY, 2 * c.AI_UNLOAD_EVERY]
+
+
+def test_second_attempt_is_not_a_copy_of_the_first(ollama_double):
+    temperatures = []
+    for text in ("Факты", f"Факты\n{assistant.RETRY}: в фактах нет: 7."):
+        assistant.ask_ollama([{"content": text}])
+        temperatures.append(ollama_double["body"]["options"]["temperature"])
+    assert temperatures[0] == 0 < temperatures[1]
 
 
 def test_slow_model_gives_the_template(main_analysis, ollama_double, monkeypatch):

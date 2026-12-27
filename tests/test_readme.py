@@ -40,7 +40,7 @@ def test_streamlit_does_not_ask_for_an_email():
 def test_every_file_in_the_scheme_exists():
     """Список файлов в «Как устроено». app.py пишет второй участник, про него в README сказано отдельно."""
     scheme = README.split("## Как устроено")[1].split("```")[1]
-    for name in re.findall(r"[\w/]+\.(?:py|md)\b", scheme):
+    for name in re.findall(r"[\w/-]+\.(?:py|md)\b", scheme):
         found = (ROOT / name).exists() or (ROOT / "tracelite" / name).exists()
         assert found or (name == "app.py" and "пока не добавлен" in scheme), name
 
