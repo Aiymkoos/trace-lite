@@ -1,0 +1,7 @@
+# Без этой строки чистый Streamlit при первом запуске спрашивает Email и ждёт Enter.
+[server]
+showEmailPrompt = false
+
+# Статистику о запусках никуда не отправляем.
+[browser]
+gatherUsageStats = false
