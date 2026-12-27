@@ -14,7 +14,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const reviews=annotations.reviews||{}, marks=new Set(Object.keys(reviews));
   let syncing=true, page=0, panel="", machine, reviewFilter="";
   const commit=(extra={})=>{
-    if(!syncing)send({view:screen,caseId:current?.id,annotations:{reviews,board},...extra});
+    if(!syncing)send({view:screen,caseId:current?.id,txId:rows[playback?.drawn]?.id,
+      walletMode:!!current?.wallets,annotations:{reviews,board},...extra});
   };
   const icons = {
     profile:"M3 20h18M5 16V7h2v9M11 16V3h2v13m4 0v-5h2v5",
@@ -82,7 +83,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   }
   for(const target of document.querySelectorAll("[data-icon]"))target.prepend(icon(target.dataset.icon));
 
-  let current=jumpTo(boot.caseId)||jumpTo(txById.get("T000743")?.cases[0])||bankCases[0];
+  const resume=cases.find(c=>c.id===boot.caseId&&!!c.wallets===!!boot.walletMode);
+  let current=resume||jumpTo(boot.caseId)||jumpTo(txById.get("T000743")?.cases[0])||bankCases[0];
   let screen="case", rows=current?preview(current):[], playback;
   let chart, nodes, sequences, ticks, movement, drawn=-1, wasPlaying=false;
   let markOnly=false, accountMode=false, compare=false, watch;
@@ -371,7 +373,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     playback?.pause();
     current=item;rows=preview(current);
     $("stage").style.minHeight="";
-    screen="case";changeScreen(screen);
+    screen="case";changeScreen(screen,step);
     caseActions();
     drawn=-1;wasPlaying=false;
     put("headline",item.title);
@@ -422,7 +424,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(step>0)beam(step,playback.delay);
   }
   // Остальные экраны используют те же записи. В HTML нет детекции и расчёта риска.
-  function changeScreen(next){
+  function changeScreen(next,selectedStep=playback?.drawn){
     if(next==="quality" && !quality)return;
     if(next!=="risks"&&document.fullscreenElement?.classList.contains("timeLab")){
       document.exitFullscreen().catch(()=>{});
@@ -453,7 +455,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     }
     if(next==="quality")presentation?.switchTo("quality");
     if(next==="data")presentation?.switchTo("overview");
-    commit();
+    commit({txId:rows[selectedStep]?.id});
     if(next==="case" && playback && drawn>=0)requestAnimationFrame(()=>resize());
     document.querySelector("main").scrollTop=0;
     window.scrollTo(0,0);
@@ -517,7 +519,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     }
     blocks.push(make("h3","","Операции счёта"));
     for(const t of operations.filter(t=>[t.sender,t.receiver].includes(id))){
-      const sent=t.sender===id, c=bankCases.find(c=>preview(c).some(r=>r.id===t.id));
+      const sent=t.sender===id, c=jumpTo(t.cases[0]);
       const row=btn("caseRow",()=>{
         if(c)openCase(c,preview(c).findIndex(r=>r.id===t.id));else inspectTransfer(t);
       },span("roundel",icon(sent?"arrow":"receive")),
@@ -528,7 +530,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     modal("Счёт "+id,...blocks);
   }
   function inspectTransfer(tx){
-    const c=bankCases.find(item=>preview(item).some(r=>r.id===tx.id));
+    const c=jumpTo(tx.cases[0]);
     const blocks=[div("detailMeta",level(tx),tx.time),
       note(tx.sender+" → "+tx.receiver+" · "+tx.amount,tx.reasons.join(" ")),
       make("h3","","Участники")];
@@ -789,6 +791,9 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if($("detail").open || e.metaKey || e.ctrlKey || e.altKey || e.target.isContentEditable)return;
     if(["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName) && !["range","button"].includes(e.target.type))return;
     if(presentation?.key(e)){e.preventDefault();return;}
+    if(!presentation?.active&&flags.finder&&(e.key==="/"||e.code==="Slash")&&!e.repeat){
+      e.preventDefault();lookup();return;
+    }
     if(screen==="risks"&&panel==="machine"&&machine){
       if(e.target.type==="range")return;
       if(e.code==="Space"&&e.target.tagName!=="BUTTON"){
@@ -831,10 +836,14 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   put("filename",demo.name);
   $("marked").hidden=!flags.review;
   // __TOOLS__
+  // __FINDER__
   // __PRESENTATION__
   presentation=createPresentation();
   renderQuality();
-  if(current)openCase(current);
+  if(current){
+    const first=resume?Math.max(0,rows.findIndex(r=>r.id===boot.txId)):0;
+    openCase(current,first);
+  }
   changeScreen(boot.view||"risks");
   syncing=false;
   if(document.body.dataset.start==="show")presentation?.enter();

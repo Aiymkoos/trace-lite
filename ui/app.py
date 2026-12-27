@@ -13,7 +13,8 @@ def open_file(source, name="transactions.csv"):
         preview = dataset.snapshot()
         backend.safe_json(preview)
     except (ValueError, OSError) as error:
-        st.error(str(error))
+        st.error("Выписку не удалось загрузить.")
+        st.text(str(error))
         return
     except Exception:
         st.error("Не удалось обработать выписку. Проверьте формат дат, сумм и идентификаторов.")
@@ -24,7 +25,7 @@ def open_file(source, name="transactions.csv"):
         first = dataset.result.cases[0]["id"]
     initial = "dataset" not in state
     state.update(dataset=dataset, revision=state.get("revision", 0)+1, selected=first, wallet_checked=False,
-                 neighbour_target=None,
+                 neighbour_target=None, selected_tx=None, wallet_mode=False,
                  links=[], annotations={}, answer=None, pdf=None, enriched=0)
     if initial:
         st.rerun()

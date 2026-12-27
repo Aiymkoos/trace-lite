@@ -63,6 +63,7 @@
         </div>
       </div>
       <div class="actions">
+        <button class="iconBtn box finderAction" id="findCase" data-icon="search" hidden aria-label="Поиск по выписке"></button>
         <button class="btn" id="pinCase" hidden>На доску</button>
         <button class="btn" id="machineCase" hidden>Машина времени</button>
         <button class="btn ghost" id="wallet" data-icon="wallet" aria-pressed="false" hidden>Кошельки</button>
@@ -145,6 +146,7 @@
   <section id="data" hidden>
     <div class="titleRow"><div><h1>Выписка</h1><p id="filename"></p></div>
       <div class="actions">
+        <button class="iconBtn box finderAction" id="findData" data-icon="search" hidden aria-label="Поиск по выписке"></button>
         <button id="csv" class="btn" data-icon="download">Скачать CSV</button>
         <button class="btn primary" data-jump="risks">Перейти к рискам <i data-icon="arrow"></i></button>
       </div>
@@ -166,7 +168,8 @@
   <section id="risks" hidden>
     <div class="titleRow">
       <div><h1>Дела по уровню риска</h1><p>Сначала показаны дела с самой высокой оценкой.</p></div>
-      <div class="actions"><button class="btn" id="marked" aria-pressed="false" hidden></button><button class="btn" data-jump="data" data-icon="db">Все операции</button></div>
+      <div class="actions"><button class="iconBtn box finderAction" id="findRisk" data-icon="search" hidden aria-label="Поиск по выписке"></button>
+        <button class="btn" id="marked" aria-pressed="false" hidden></button><button class="btn" data-jump="data" data-icon="db">Все операции</button></div>
     </div>
     <div id="bench" class="toolbar"></div>
     <div id="lab"></div>

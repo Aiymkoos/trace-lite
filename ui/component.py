@@ -24,8 +24,15 @@ def receive(key):
         return
     if event.get("view") in ("data", "risks", "case", "quality"):
         state.pending = event["view"]
-    if state.dataset.result.case(event.get("caseId")):
-        state.selected = event["caseId"]
+    selected = state.dataset.result.case(event.get("caseId"))
+    if selected:
+        state.selected = selected["id"]
+        # Передаём идентификатор, поскольку добавление кошельков меняет номера шагов.
+        tx_id = event.get("txId")
+        linked_ids = {item["crypto_tx_id"] for item in state.links if item["case_id"] == state.selected}
+        state.selected_tx = (tx_id if isinstance(tx_id, str) and
+                             (tx_id in selected["tx_ids"] or tx_id in linked_ids) else None)
+        state.wallet_mode = bool(event.get("walletMode") and linked_ids)
     target = event.get("inspectAccount")
     if isinstance(target, str) and target in state.dataset.result.accounts.account.values:
         state.neighbour_target = target
@@ -42,5 +49,6 @@ def show(view):
         state.payload = backend.safe_json(state.dataset.snapshot(state.links, state.get("quality")))
         state.payload_key = key
     workspace()(payload=state.payload, view=view, caseId=state.selected,
+                txId=state.selected_tx, walletMode=state.wallet_mode,
                 annotations=state.annotations, key=key, on_change=lambda: receive(key),
                 default=None, height=730)

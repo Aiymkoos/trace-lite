@@ -13,7 +13,7 @@ test("Самодостаточный файл без внешних скрипт
   assert.equal(scripts.length,3);
   assert.doesNotMatch(html,/<script\s+src=|<link\b[^>]+href="https?:|__TRACE_/);
   for(const code of scripts.slice(1))new vm.Script(code);
-  for(const file of ["presentation.js","presentation.css","time_machine.js","time_machine.css","playback.js","trail.js","engraving.js","bridge.js","tools.js","features.css","design.css"])
+  for(const file of ["finder.js","finder.css","presentation.js","presentation.css","time_machine.js","time_machine.css","playback.js","trail.js","engraving.js","bridge.js","tools.js","features.css","design.css"])
     assert.ok(html.includes(fs.readFileSync("ui/static/"+file,"utf8").replaceAll("\r\n","\n").trim()),"Пересоберите "+file);
 });
 
@@ -58,7 +58,7 @@ class Element {
   scrollIntoView(){}
   animate(){this.animations=(this.animations||0)+1;return {cancel(){}};}
 }
-function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null,manualTime=false,animateEntry=false,show=false}={}){
+function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null,manualTime=false,animateEntry=false,show=false,boot={}}={}){
   const list=Array.from(html.split("<script")[0].matchAll(/<([a-z0-9]+)\b([^>]*)>/g),m=>{
     const n=new Element(m[1]);
     n.id=m[2].match(/\bid="([^"]+)"/)?.[1];
@@ -125,7 +125,7 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
   }
   const enter=()=>intersect([...arrivals].map(target=>({target,isIntersecting:!target.hidden})));
   vm.runInNewContext(scripts.at(-1),context);
-  const render=view=>events.message({source:parent,data:{type:"streamlit:render",args:{view,key:"demo",payload:JSON.stringify(data)}}});
+  const render=view=>events.message({source:parent,data:{type:"streamlit:render",args:{view,key:"demo",payload:JSON.stringify(data),...boot}}});
   if(embedded)render("data");
   if(errors.length)throw errors[0];
   return {e:els,events,paints,messages,render,frame,queue,enter,tab:i=>els.nav.children[i].click()};
@@ -325,4 +325,48 @@ test("Выход из показа возвращает исходное дел�
   assert.match(e.amount.textContent,/444 100/);
   assert.equal(session({embedded:true}).e.showButton.hidden,true);
   assert.equal(session({flags:false}).e.showButton.hidden,true);
+});
+
+test("Быстрый переход на точный перевод сохраняется при пересоздании компонента",()=>{
+  const {e,events,messages}=session({embedded:true});
+  events.keydown({code:"Slash",key:"/",target:{tagName:"BODY"},preventDefault(){}});
+  const input=walk(e.detailBody).find(n=>n.tagName==="INPUT");
+  input.value="t000748";input.oninput();
+  input.onkeydown({key:"Enter",preventDefault(){}});
+  assert.match(e.counter.textContent,/Шаг 3 из 5/);
+  const value=messages.filter(m=>m.type==="streamlit:setComponentValue").at(-1).value;
+  assert.equal(value.txId,"T000748");assert.equal(value.caseId,"D05");
+  const again=session({embedded:true,boot:value});
+  assert.match(again.e.counter.textContent,/Шаг 3 из 5/);
+  assert.match(again.e.amount.textContent,/444 100/);
+});
+test("Поиск отличает счёт, сумму, дело и вероятную связь",()=>{
+  const {e}=session();
+  function lookup(key){
+    e.findRisk.click();
+    const input=walk(e.detailBody).find(n=>n.tagName==="INPUT");
+    input.value=key;input.oninput();
+    return input;
+  }
+  lookup("4 200 000");assert.match(e.detailBody.textContent,/T000277/);
+  lookup("acc0188");find(e.detailBody,"ACC0188").click();
+  assert.equal(e.detailTitle.textContent,"Счёт ACC0188");
+  e.close.click();lookup("D05");find(e.detailBody,"D05").click();assert.match(e.context.textContent,/D05/);
+  const c=snapshot.cases.find(c=>c.wallets);
+  const link=c.rows.find(r=>r.wallet);
+  lookup(link.receiver);find(e.detailBody,link.receiver).click();
+  assert.match(e.kind.textContent,/Вероятная связь/);
+  lookup("ZZZ-no-result");assert.match(e.detailBody.textContent,/Нет совпадений/);
+});
+test("Фильтры и заметка переживают демонстрацию",()=>{
+  const {e,tab}=session();
+  tab(2);e.review.click();
+  const area=walk(e.detailBody).find(n=>n.tagName==="TEXTAREA");
+  area.value="Сверить платёж по счету";find(e.detailBody,"Сохранить").click();
+  tab(1);e.query.value="ACC0188";e.query.oninput();
+  find(e.bench,"Центр решений").click();
+  e.showButton.click();find(e.cueNav,"Выписка").click();e.showButton.click();
+  assert.equal(e.query.value,"ACC0188");
+  assert.match(e.lab.textContent,/Сверить платёж/);
+  assert.match(e.ledger.textContent,/ACC0188/);
 });
