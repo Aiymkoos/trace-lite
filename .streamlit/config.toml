@@ -5,3 +5,11 @@ showEmailPrompt = false
 # Статистику о запусках никуда не отправляем.
 [browser]
 gatherUsageStats = false
+
+
+[theme]
+base = "dark"
+backgroundColor = "#0c1313"
+secondaryBackgroundColor = "#132522"
+primaryColor = "#ffbf77"
+textColor = "#faf6e8"

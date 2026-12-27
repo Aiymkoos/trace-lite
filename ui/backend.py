@@ -1,0 +1,153 @@
+"""Адаптер только для представления. Все оценки, причины и связи готовит tracelite.api."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import csv
+import io
+import json
+
+import pandas as pd
+from tracelite import api
+from ui import config
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+DEMO = DATA / "transactions.csv"
+QUALITY = DATA / "quality_demo.csv"
+CRYPTO = DATA / "crypto_demo.csv"
+
+
+def money(value):
+    return f"{value:,.2f}".replace(",", " ").replace(".", ",").removesuffix(",00") + " ₸"
+
+
+def stamp(value):
+    return value.strftime("%d.%m.%Y · %H:%M:%S")
+
+
+def duration(start, end):
+    secs = int((end - start).total_seconds())
+    if not secs:
+        return "Одна операция"
+    mins, sec = divmod(secs, 60)
+    return f"{mins} мин" if mins else f"{sec} с"
+
+
+def csv_text(table):
+    """Не позволяем тексту из загруженного файла стать формулой в Excel."""
+    output = io.StringIO()
+    writer = csv.writer(output)
+    for row in [table.columns, *table.itertuples(index=False, name=None)]:
+        writer.writerow(["'" + s if isinstance(s, str) and s.lstrip().startswith(("=", "+", "-", "@")) else s
+                         for s in row])
+    return output.getvalue()
+
+
+def operation(t):
+    return dict(id=t.transaction_id, time=stamp(t.timestamp), sender=t.sender_account,
+                receiver=t.receiver_account, amount=money(t.amount), value=t.amount,
+                score=t.risk_score, level=t.risk_level, reasons=t.reasons,
+                cases=t.case_ids, channel=t.channel, city=t.city, hour=t.timestamp.hour)
+
+
+def scene(result, case, by_id, links=()):
+    play = api.case_frames(result, case["id"])
+    if links:
+        play = api.add_wallets(play, links)
+    rows = []
+    for f in play["frames"]:
+        t = by_id[f["tx_id"]]
+        rows.append(dict(id=t["id"], sender=f["edge"][0], receiver=f["edge"][1],
+                         time=t["time"], clock=f["time"].strftime("%H:%M"), value=t["value"],
+                         amount=t["amount"], text=f["text"], wallet=False,
+                         order=f["time"].isoformat()))
+    for link in links:
+        rows.append(dict(id=link["crypto_tx_id"], sender=link["account"], receiver=link["wallet"],
+                         time=stamp(link["time"]), clock=link["time"].strftime("%H:%M"),
+                         value=link["crypto_amount"], amount=money(link["crypto_amount"]),
+                         text=link["text"], wallet=True, order=link["time"].isoformat()))
+    rows.sort(key=lambda r: r["order"])
+    focus = next((t["account"] for t in result.connectors if case["id"] in t["case_ids"]),
+                 case["accounts"][0])
+    level = max((by_id[t] for t in case["tx_ids"]), key=lambda t: t["score"])["level"]
+    return dict(id=case["id"], title=case["kind"], name=case["title"], focus=focus,
+                roles={**case["roles"], **{l["wallet"]: "кошелёк" for l in links}},
+                reasons=case["reasons"], points=case["points"], nodes=play["nodes"],
+                accounts=len(case["accounts"]), risk=f'{case["score"]} · {level}',
+                score=case["score"], total=money(case["total"]), start=case["started_at"].isoformat(),
+                wallets=len(links), rows=rows, values=[row["value"] for row in rows],
+                date=case["started_at"].strftime("%d.%m.%Y"),
+                duration=duration(case["started_at"], case["finished_at"]))
+
+
+def quality_data(report):
+    def records(df):
+        return [dict(id=r.transaction_id, explanation=" · ".join([
+            stamp(r.timestamp), f"{r.sender_account} → {r.receiver_account}",
+            money(r.amount), str(r.risk_score), *r.reasons])) for r in df.itertuples()]
+    return dict(found=report.found, total=report.marked, false_alarms=len(report.false_alarms),
+                recall=report.recall, precision=report.precision, missed=records(report.missed),
+                false_alarm_items=records(report.false_alarms),
+                limitations=["Качество рассчитано по отдельной разметке. Для выписки организаторов эталон неизвестен.",
+                             "Серии с большими интервалами и небольшими суммами могут остаться незамеченными.",
+                             "На короткой истории системе сложнее распознать регулярные покупки."])
+
+
+@dataclass
+class Dataset:
+    result: api.Analysis
+    summary: dict
+    original: pd.DataFrame
+    name: str
+
+    def snapshot(self, links=(), quality=None):
+        result = self.result
+        txs = [operation(t) for t in result.tx.sort_values("timestamp", kind="stable").itertuples()]
+        lookup = {t["id"]: t for t in txs}
+        cases = [scene(result, c, lookup) for c in result.cases]
+        if config.CRYPTO:
+            for case in result.cases:
+                wallet = [l for l in links if l["case_id"] == case["id"]]
+                if wallet:
+                    cases.append(scene(result, case, lookup, wallet))
+        accounts = {a.account: dict(role=a.role, score=a.score, level=a.level, reasons=a.reasons,
+                    group=int(a.group_id) if config.GROUPS and pd.notna(a.group_id) else None,
+                    incoming=money(a.sum_in), outgoing=money(a.sum_out), nIn=a.n_in, nOut=a.n_out)
+                    for a in result.accounts.itertuples()}
+        normal = [dict(id=t["tx_ids"][0], ids=t["tx_ids"], title=t["title"], explanation=t["text"])
+                  for t in result.safe_notes if t["tx_ids"]] if config.NORMAL else []
+        linkers = {x["account"]: x["case_ids"] for x in result.connectors} if config.LINKERS else {}
+        return dict(name=self.name, cases=cases, operations=txs, accounts=accounts,
+                    total=money(self.summary["total"]), normal=normal, linkers=linkers,
+                    flags=config.flags(), review=config.REVIEW, csv=csv_text(self.original),
+                    quality=quality_data(quality) if config.QUALITY and quality is not None else None)
+
+
+def load(source, name="transactions.csv"):
+    data = api.load_csv(source)
+    if not data.ok:
+        raise ValueError("\n".join(data.errors))
+    return Dataset(api.analyse(data.df), data.summary, data.df, name)
+
+
+def wallets(dataset, source):
+    loaded = api.load_crypto(source)
+    if not loaded.ok:
+        raise ValueError("\n".join(loaded.errors))
+    return api.link_wallets(dataset.result, loaded.df)
+
+
+def quality(source):
+    report = api.check_quality(source)
+    if not report.ok:
+        raise ValueError("\n".join(report.errors))
+    return report
+
+
+def safe_json(data):
+    def native(v):
+        if hasattr(v, "item"):
+            return v.item()
+        raise TypeError(type(v).__name__)
+    return (json.dumps(data, default=native, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
