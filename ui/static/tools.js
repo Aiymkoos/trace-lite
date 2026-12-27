@@ -56,6 +56,7 @@
       const t=txById.get(id), c=jumpTo(t.cases[0]);
       const select=field("input","Номер операции "+(i+1),id);
       select.setAttribute("list","opIds");select.setAttribute("autocomplete","off");
+      select.readOnly=!!presentation?.active;
       select.onfocus=()=>select.select();
       select.onchange=()=>{
         const v=select.value.trim();
@@ -93,6 +94,7 @@
     const select=field("select","Связной");
     for(const key of linked)select.append(option(key,key));
     select.value=id;select.onchange=()=>launch("machine",select.value);
+    select.disabled=!!presentation?.active;
     const body=div("card timeLab");
     const heading=div("bar",span("tmCaption","Связной"),select,level(accounts[id]));
     const actions=div("bar",btn("btn",()=>inspect(id),"Счёт",icon("bank")));
@@ -142,6 +144,7 @@
     }
     const clock=new TimeMachine.Clock(frames.length,paint);
     machine=clock;
+    if(presentation?.active){clock.rate=1.5;speed.value="1.5";}
     const nodes=[],edges=[],trail=[];
     let lastStep=-1,previousPlay=null,lastPosition=-1,layoutMode,hubRole;
     const text=(value,x,y,cls)=>{
@@ -269,9 +272,10 @@
     clock.dispose=()=>{clock.pause();breakpoint.removeEventListener?.("change",resize);};
     return body;
   }
-  function isRibbon(){
-    return flags.journey && !current.wallets && rows.length>1 &&
-      rows.every((r,i)=>!i||rows[i-1].receiver===r.sender) && rows.at(-1).receiver!==rows[0].sender;
+  function isRibbon(scene=current){
+    const chain=scene.rows;
+    return flags.journey && !scene.wallets && chain.length>1 &&
+      chain.every((r,i)=>!i||chain[i-1].receiver===r.sender) && chain.at(-1).receiver!==chain[0].sender;
   }
   function drawRibbon(active){
     // Масштаб одинаков по всей длине. Без предположений о причине изменения суммы.
@@ -409,7 +413,7 @@
   }
   // На доске только вручную добавленные материалы. Связи — гипотезы аналитика.
   function pinButton(type,id){
-    return btn("btn",()=>pin(type,id),icon("graph"),"На доску");
+    return btn("btn boardPin",()=>pin(type,id),icon("graph"),"На доску");
   }
   function pin(type,id){
     const key=type+"-"+id;

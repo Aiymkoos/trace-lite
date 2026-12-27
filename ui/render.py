@@ -12,14 +12,17 @@ def asset(name):
     return (STATIC / name).read_text(encoding="utf-8")
 
 
-def bundle(data=None):
-    css = "\n".join(map(asset, ("design.css", "features.css", "time_machine.css")))
+def bundle(data=None, *, show=False):
+    css = "\n".join(map(asset, ("design.css", "features.css", "time_machine.css", "presentation.css")))
     player = "\n".join(map(asset, ("playback.js", "time_machine.js", "trail.js", "engraving.js",
                                   "workspace.js", "bridge.js")))
     player = player.replace("// __TOOLS__", asset("tools.js"))
+    player = player.replace("// __PRESENTATION__", asset("presentation.js"))
     html = (asset("index.html").replace("__TEAM__", config.TEAM)
             .replace("__TRACE_STYLE__", css).replace("__TRACE_PLAYER__", player)
             .replace("__TRACE_LIBRARY__", get_plotlyjs().replace("</script", "<\\/script")))
+    if show and data is not None:
+        html = html.replace("<body>", '<body data-start="show">')
     return html.replace("__TRACE_DATA__", backend.safe_json(data))
 
 
@@ -33,5 +36,6 @@ def sample():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Собрать автономный показ на данных организаторов")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--show", action="store_true", help="Открывать HTML в режиме показа")
     args = parser.parse_args()
-    args.output.write_text(bundle(sample()), encoding="utf-8", newline="\n")
+    args.output.write_text(bundle(sample(), show=args.show), encoding="utf-8", newline="\n")

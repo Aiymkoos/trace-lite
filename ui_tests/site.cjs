@@ -13,7 +13,7 @@ test("Самодостаточный файл без внешних скрипт
   assert.equal(scripts.length,3);
   assert.doesNotMatch(html,/<script\s+src=|<link\b[^>]+href="https?:|__TRACE_/);
   for(const code of scripts.slice(1))new vm.Script(code);
-  for(const file of ["time_machine.js","time_machine.css","playback.js","trail.js","engraving.js","bridge.js","tools.js","features.css","design.css"])
+  for(const file of ["presentation.js","presentation.css","time_machine.js","time_machine.css","playback.js","trail.js","engraving.js","bridge.js","tools.js","features.css","design.css"])
     assert.ok(html.includes(fs.readFileSync("ui/static/"+file,"utf8").replaceAll("\r\n","\n").trim()),"Пересоберите "+file);
 });
 
@@ -58,7 +58,7 @@ class Element {
   scrollIntoView(){}
   animate(){this.animations=(this.animations||0)+1;return {cancel(){}};}
 }
-function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null,manualTime=false,animateEntry=false}={}){
+function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null,manualTime=false,animateEntry=false,show=false}={}){
   const list=Array.from(html.split("<script")[0].matchAll(/<([a-z0-9]+)\b([^>]*)>/g),m=>{
     const n=new Element(m[1]);
     n.id=m[2].match(/\bid="([^"]+)"/)?.[1];
@@ -91,6 +91,7 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
     addEventListener:(key,fn)=>events[key]=fn
   };
   doc.documentElement.dataset.theme="night";
+  if(show)doc.body.dataset.start="show";
   const messages=[],parent={postMessage:msg=>messages.push(msg)};
   doc.body.classList.add=()=>{};doc.body.getBoundingClientRect=()=>({height:700});
   const queue=new Map();
@@ -297,4 +298,31 @@ test("Кольцо и число синхронны, итоговые суммы
   const calm=session({manualTime:true,animateEntry:true,reduced:true});
   calm.enter();assert.equal(calm.e.cards.children[0].animations,undefined);
   assert.match(calm.e.lab.textContent,/4 200 000/);
+});
+
+test("Показ повторяет реальные операции и переключается вручную",async()=>{
+  const {e,events,frame,queue}=session({show:true,manualTime:true});
+  const key=code=>events.keydown({code,target:{tagName:"BODY"},preventDefault(){}});
+  assert.equal(e.cueNav.children.length,6);
+  assert.equal(e.cueNav.hidden,false);assert.match(e.cueTitle.textContent,/T000277.*T000743/);
+  key("Digit2");assert.match(e.cueSample.textContent,/27/);
+  key("PageDown");assert.match(e.cueTitle.textContent,/ACC0188/);
+  key("Space");frame(0);frame(520);
+  assert.ok(find(e.lab,"Пауза"));key("Space");assert.equal(queue.size,0);
+  key("Digit4");assert.match(e.context.textContent,/D05/);assert.ok(e.stream.hidden);
+  key("Digit5");assert.equal(e.stream.hidden,false);
+  e.sequence.children.at(-1).click();await later();assert.match(e.amount.textContent,/405 600/);
+  key("Digit6");assert.equal(e.quality.hidden,false);assert.match(e.results.textContent,/68 из 80/);
+  key("Escape");assert.equal(e.cueNav.hidden,true);
+  assert.equal(e.risks.hidden,false);assert.equal(e.showButton.textContent,"Показ");
+});
+test("Выход из показа возвращает исходное дело, шаг и вид",async()=>{
+  const {e,tab}=session();
+  tab(2);e.ribbonMode.click();e.sequence.children[2].click();await later();
+  e.showButton.click();find(e.cueNav,"Качество").click();e.showButton.click();
+  assert.equal(e.case.hidden,false);assert.equal(e.stream.hidden,false);
+  assert.match(e.counter.textContent,/Шаг 3 из 5/);
+  assert.match(e.amount.textContent,/444 100/);
+  assert.equal(session({embedded:true}).e.showButton.hidden,true);
+  assert.equal(session({flags:false}).e.showButton.hidden,true);
 });

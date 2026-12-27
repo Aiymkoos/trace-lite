@@ -35,8 +35,10 @@
       <button data-screen="case" data-icon="graph" aria-current="page">Дело</button>
       <button data-screen="quality" data-icon="chart">Качество</button>
     </nav>
+    <div id="cueNav" role="group" aria-label="Сцены показа" hidden></div>
     <div class="utilities">
       <span class="demo">СНИМОК РАСЧЁТА</span>
+      <button class="btn" id="showButton" hidden title="Режим показа (P)" aria-pressed="false">Показ</button>
       <button class="iconBtn" id="theme" title="Светлая тема" aria-label="Светлая тема" data-icon="sun"></button>
     </div>
   </div>
@@ -44,6 +46,7 @@
 <main class="wrap">
   <noscript>Для интерактивного показа откройте файл в браузере с JavaScript.</noscript>
   <p id="status" role="alert" hidden></p>
+  <div id="cueTitle" hidden></div>
   <section id="empty" hidden class="card panel"><h2>В этой выписке нет дел</h2><button class="btn" data-jump="data">К операциям</button></section>
   <section id="case" aria-labelledby="headline">
     <div class="titleRow">
@@ -147,6 +150,7 @@
       </div>
     </div>
     <div id="totals" class="stats"></div>
+    <div id="cueSample" hidden></div>
     <div id="dataTable"><div class="card ledger">
       <div class="tableHead">
         <div class="switch"><button id="transactions" aria-pressed="true">Операции</button><button id="accounts" aria-pressed="false">Счета</button></div>
@@ -179,6 +183,7 @@
 </main>
 <footer class="wrap">
   <div><i data-icon="shield"></i>Оценка — подсказка. Решение принимает человек.</div>
+  <div id="cueKeys" hidden></div>
   <div id="shortcuts"><kbd>Пробел</kbd> Пуск / пауза <kbd>←</kbd><kbd>→</kbd> По шагам <kbd>M</kbd> Вид <kbd>F</kbd> Показ</div>
   <span class="credit">__TEAM__</span>
 </footer>

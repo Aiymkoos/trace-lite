@@ -75,7 +75,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const preview = c => Trail.rowsOf(c);
   const jumpTo = id => bankCases.find(c=>c.id===id);
   const marked = c=>marks.has(c.id);
-  let timer;
+  let timer, presentation=null;
   function notify(message) {
     clearTimeout(timer);put("toast",message);$("toast").hidden=false;
     timer=setTimeout(()=>$("toast").hidden=true,3400);
@@ -114,6 +114,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   }
   function changeMode(profile,animate=true){
     compare=profile;
+    if(screen==="case")presentation?.switchTo(profile==="ribbon"?"ribbon":"route");
     $("world").hidden=!!profile;
     $("stream").hidden=profile!=="ribbon";
     pressed($("ribbonMode"),profile==="ribbon");
@@ -423,6 +424,9 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   // Остальные экраны используют те же записи. В HTML нет детекции и расчёта риска.
   function changeScreen(next){
     if(next==="quality" && !quality)return;
+    if(next!=="risks"&&document.fullscreenElement?.classList.contains("timeLab")){
+      document.exitFullscreen().catch(()=>{});
+    }
     machine?.pause();
     if($("detail").open)$("detail").close();
     if(next!=="case"){
@@ -443,7 +447,12 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       $(next==="risks"?"riskTable":"dataTable").append(ledger);
       renderLedger();
     }
-    if(next==="risks")renderRisks();
+    if(next==="risks"){
+      renderRisks();
+      if(panel==="machine"||panel==="compare")presentation?.switchTo(panel);
+    }
+    if(next==="quality")presentation?.switchTo("quality");
+    if(next==="data")presentation?.switchTo("overview");
     commit();
     if(next==="case" && playback && drawn>=0)requestAnimationFrame(()=>resize());
     document.querySelector("main").scrollTop=0;
@@ -777,8 +786,21 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   $("expand").onclick=()=>focusMode(!document.body.classList.contains("focus"));
   document.addEventListener("visibilitychange",()=>{if(document.hidden){machine?.pause();playback?.pause();stopMotion();}});
   document.addEventListener("keydown",e=>{
-    if(!playback || screen!=="case" || $("detail").open || e.metaKey || e.ctrlKey || e.altKey ||
-       ["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName))return;
+    if($("detail").open || e.metaKey || e.ctrlKey || e.altKey || e.target.isContentEditable)return;
+    if(["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName) && !["range","button"].includes(e.target.type))return;
+    if(presentation?.key(e)){e.preventDefault();return;}
+    if(screen==="risks"&&panel==="machine"&&machine){
+      if(e.target.type==="range")return;
+      if(e.code==="Space"&&e.target.tagName!=="BUTTON"){
+        if(!e.repeat)machine.playing?machine.pause():machine.play();
+      }else if(e.code==="ArrowLeft")machine.seek(Math.ceil(machine.position)-1);
+      else if(e.code==="ArrowRight")machine.seek(Math.floor(machine.position)+1);
+      else if(e.code==="Home")machine.seek(0);
+      else if(e.code==="End")machine.seek(machine.size);
+      else return;
+      e.preventDefault();return;
+    }
+    if(!playback || screen!=="case" || e.target.type==="range")return;
     if(e.code==="Space" && e.target.tagName!=="BUTTON"){if(!e.repeat)togglePlayback();}
     else if(e.code==="ArrowRight")playback.seek(playback.position+1);
     else if(e.code==="ArrowLeft")playback.seek(playback.position-1);
@@ -809,10 +831,13 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   put("filename",demo.name);
   $("marked").hidden=!flags.review;
   // __TOOLS__
+  // __PRESENTATION__
+  presentation=createPresentation();
   renderQuality();
   if(current)openCase(current);
   changeScreen(boot.view||"risks");
   syncing=false;
+  if(document.body.dataset.start==="show")presentation?.enter();
   if(typeof ResizeObserver!=="undefined"){
     const observer=new ResizeObserver(()=>{resize();updateTicks();});
     observer.observe($("stage"));observer.observe($("ticks"));
