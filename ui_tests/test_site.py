@@ -37,3 +37,36 @@ def test_app():
     for key in ["risks", "case", "quality", "data"]:
         app.radio[0].set_value(key).run()
         assert not app.exception
+
+
+def test_callbacks_and_downloads():
+    app = AppTest.from_file("app.py", default_timeout=45).run()
+    app.button[0].click().run()
+    assert app.session_state.selected == "D05"
+    app.session_state["pending"] = "case"
+    app.run()
+    assert not app.exception
+    assert app.radio[0].value == "case"
+    assert app.selectbox[0].value == "ACC0158"
+    app.radio[-1].set_value(2).run()
+    assert not app.exception
+    assert app.get("plotly_chart")
+    next(b for b in app.button if b.label == "Подготовить досье").click().run()
+    assert not app.exception
+    assert app.session_state.pdf[-1].startswith(b"%PDF")
+    next(b for b in app.button if b.label == "Пример с кошельками").click().run()
+    assert not app.exception
+    assert len(app.session_state.links) == 5
+
+
+def test_separate_results(sample):
+    from ui import render
+    s = render.sample()
+    assert s["quality"]["found"] == 68 and s["quality"]["total"] == 80
+    assert s["quality"]["false_alarms"] == 2
+    assert len(s["cases"]) == 32
+    assert all(sorted(r["order"] for r in c["rows"]) == [r["order"] for r in c["rows"]] for c in s["cases"])
+    assert "</script" not in backend.safe_json({"file": "</script><script>alert(1)</script>"})
+    single = backend.load(sample.original.head(1).to_csv(index=False).encode())
+    assert not single.snapshot()["cases"]
+    assert len(single.snapshot()["operations"]) == 1

@@ -1,7 +1,7 @@
 """TRACE Lite · основное окно и навигация."""
 import streamlit as st
 
-from ui import backend, config, component
+from ui import backend, config, component, panels
 
 VIEWS = {"data": "Данные", "risks": "Риски", "case": "Дело", "quality": "Качество"}
 
@@ -10,14 +10,19 @@ def open_file(source, name="transactions.csv"):
     state = st.session_state
     try:
         dataset = backend.load(source, name)
-        dataset.snapshot()
+        preview = dataset.snapshot()
+        backend.safe_json(preview)
     except (ValueError, OSError) as error:
         st.error(str(error))
         return
     except Exception:
         st.error("Не удалось обработать выписку. Проверьте формат дат, сумм и идентификаторов.")
         return
-    state.update(dataset=dataset, revision=state.get("revision", 0)+1, selected=None,
+    first = next((t["cases"][0] for t in preview["operations"]
+                  if t["id"] == "T000743" and t["cases"]), None)
+    if not first and dataset.result.cases:
+        first = dataset.result.cases[0]["id"]
+    state.update(dataset=dataset, revision=state.get("revision", 0)+1, selected=first, wallet_checked=False,
                  links=[], annotations={}, answer=None, pdf=None, enriched=0)
     st.success("Выписка загружена. Выберите раздел «Риски».")
 
@@ -58,4 +63,8 @@ def run():
         return
     if config.QUALITY and "quality" not in state:
         state.quality = backend.quality(backend.QUALITY)
+    if view == "quality":
+        panels.quality_source()
     component.show(view)
+    if view == "case":
+        panels.case_tools()
