@@ -3,38 +3,132 @@ from html import escape
 
 import plotly.graph_objects as go
 import streamlit as st
+from tracelite.config import HIGH_FROM
 
 from ui import backend, config
 
 api = backend.api
 
 
+# Уровень риска виден по цвету, форме и размеру: рисунок поймёт и тот, кто плохо различает цвета.
+SOURCE = "источник"
+GROUPS = {
+    "низкий": ("Низкий риск", "#7fa9b8", "circle", 12),
+    "средний": ("Средний риск или источник", "#ffd166", "diamond", 18),
+    "высокий": ("Высокий риск", "#ff6b5e", "circle", 20),
+}
+CALM, RISKY = "rgba(127,169,184,.38)", "#ff6b5e"
+
+
+def risk_group(node):
+    """Источник может быть жертвой, поэтому красным он не бывает, даже если оценка высокая."""
+    return "средний" if node["role"] == SOURCE else node["level"]
+
+
+def labelled(network, account):
+    """Номера пишем у выбранного счёта, его прямых соседей и счетов с высоким риском. Остальные видны при наведении."""
+    near = {account}
+    for edge in network["edges"]:
+        if account in (edge["source"], edge["target"]):
+            near |= {edge["source"], edge["target"]}
+    return near | {n["id"] for n in network["nodes"] if risk_group(n) == "высокий"}
+
+
+PLACES = ["top center", "bottom center", "middle right", "middle left",
+          "top right", "top left", "bottom right", "bottom left"]
+RADIUS = 190   # столько пикселей от центра до дальнего счёта при высоте рисунка 620
+
+
+def label_box(x, y, place, width=42, height=13, gap=11):
+    """Прямоугольник, который займёт номер счёта, если поставить его в этом месте."""
+    vertical, side = place.split()
+    x += {"left": -gap - width / 2, "center": 0, "right": gap + width / 2}[side]
+    y += {"top": gap + height / 2, "middle": 0, "bottom": -gap - height / 2}[vertical]
+    return x - width / 2, y - height / 2, x + width / 2, y + height / 2
+
+
+def label_places(nodes, named):
+    """Где писать номера. Берём место из расчёта, а если оно занято другим номером или счётом, ищем свободное."""
+    unit = RADIUS / max([1] + [max(abs(n["x"]), abs(n["y"])) for n in nodes])
+    spots = {n["id"]: (n["x"] * unit, n["y"] * unit) for n in nodes}
+    dots = {name: (x - 8, y - 8, x + 8, y + 8) for name, (x, y) in spots.items()}
+    taken, places = [], {}
+    for node in nodes:
+        name = node["id"]
+        if name not in named:
+            continue
+
+        def crowd(place):
+            left, low, right, high = label_box(*spots[name], place)
+            others = [(3, box) for box in taken] + [(1, box) for other, box in dots.items() if other != name]
+            return sum(cost for cost, (a, b, c, d) in others if left < c and a < right and low < d and b < high)
+
+        places[name] = min([node["label_at"], *PLACES], key=crowd)   # из равных остаётся первое, то есть исходное
+        taken.append(label_box(*spots[name], places[name]))
+    return places
+
+
+def arrows(edges, by_id, account, name, color, width, size):
+    """Все стрелки одного вида рисуем одной линией с разрывами: так быстрее, и в легенде будет одна строка."""
+    xs, ys, gaps = [], [], []
+    for edge in edges:
+        a, b = by_id[edge["source"]], by_id[edge["target"]]
+        xs += [a["x"], b["x"], None]
+        ys += [a["y"], b["y"], None]
+        gaps += [0, 19 if b["id"] == account else 11, 0]   # выбранный счёт крупнее, стрелка должна быть видна
+    return go.Scatter(x=xs, y=ys, mode="lines+markers", name=name, hoverinfo="skip",
+                      line=dict(color=color, width=width),
+                      marker=dict(symbol="arrow", angleref="previous", color=color, opacity=1,
+                                  size=[0, size, 0] * len(edges), standoff=gaps))
+
+
+def neighbour_figure(network, account):
+    by_id = {n["id"]: n for n in network["nodes"]}
+    risky = [e for e in network["edges"] if e["max_score"] >= HIGH_FROM]
+    calm = [e for e in network["edges"] if e["max_score"] < HIGH_FROM]
+    fig = go.Figure()
+    if calm:
+        fig.add_trace(arrows(calm, by_id, account, "Обычный перевод", CALM, 1, 9))
+    if risky:
+        fig.add_trace(arrows(risky, by_id, account, "Перевод с высоким риском", RISKY, 2.4, 13))
+    places = label_places(network["nodes"], labelled(network, account))
+    for group, (name, color, symbol, size) in GROUPS.items():
+        nodes = [n for n in network["nodes"] if risk_group(n) == group]
+        if not nodes:
+            continue
+        chosen = [n["id"] == account for n in nodes]
+        fig.add_scatter(
+            x=[n["x"] for n in nodes], y=[n["y"] for n in nodes], mode="markers+text", name=name,
+            text=[escape(n["id"]) if n["id"] in places else "" for n in nodes],
+            textposition=[places.get(n["id"], n["label_at"]) for n in nodes],
+            textfont=dict(size=[15 if c else 12 for c in chosen], color="#faf6e8"),
+            marker=dict(color=color, symbol=symbol, opacity=1, size=[size + 10 if c else size for c in chosen],
+                        line=dict(color=["#ffffff" if c else "#0c1313" for c in chosen],
+                                  width=[3 if c else 1 for c in chosen])),
+            hovertext=[f'{escape(n["id"])}<br>оценка {n["score"]}, {n["level"]} риск<br>{escape(n["role"])}'
+                       for n in nodes],
+            hovertemplate="%{hovertext}<extra></extra>", cliponaxis=False)
+    ys = [n["y"] for n in network["nodes"]] or [0]
+    flat = max(ys) - min(ys) < .5      # все счета в одну линию: высокий рисунок был бы почти пустым
+    fig.update_layout(height=330 if flat else 620, margin=dict(l=70, r=70, t=80, b=30),
+                      legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom", itemsizing="constant",
+                                  itemclick=False, itemdoubleclick=False, font=dict(size=13)),
+                      xaxis=dict(visible=False), yaxis=dict(visible=False, scaleanchor="x"))
+    return fig
+
+
 def neighbours(result, account, depth):
     network = api.neighbours(result, account, depth)
-    by_id = {n["id"]: n for n in network["nodes"]}
-    fig = go.Figure()
-    for edge in network["edges"]:
-        a, b = by_id[edge["source"]], by_id[edge["target"]]
-        fig.add_annotation(x=b["x"], y=b["y"], ax=a["x"], ay=a["y"], xref="x", yref="y",
-                           axref="x", ayref="y", text="", showarrow=True, arrowhead=2,
-                           arrowwidth=1.7, arrowcolor="#6dbeb2", standoff=13, startstandoff=12)
-    nodes = list(by_id.values())
-    fig.add_scatter(x=[n["x"] for n in nodes], y=[n["y"] for n in nodes], mode="markers+text",
-                    text=[escape(n["id"]) for n in nodes],
-                    textposition=[n["label_at"] for n in nodes],
-                    marker=dict(size=[24 if n["id"] == account else 17 for n in nodes],
-                                color=["#ffbf77" if n["id"] == account else "#69caba" for n in nodes]),
-                    hovertext=[f'{n["score"]} · {n["level"]} · {escape(n["role"])}' for n in nodes],
-                    hovertemplate="%{text}<br>%{hovertext}<extra></extra>", cliponaxis=False)
-    fig.update_layout(height=560, margin=dict(l=86, r=86, t=45, b=45),
-                      xaxis=dict(visible=False), yaxis=dict(visible=False, scaleanchor="x"))
-    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    st.plotly_chart(neighbour_figure(network, account), width="stretch", config={"displayModeBar": False})
+    st.caption(f"Белая обводка: выбранный счёт {account}. Подписаны его соседи и счета с высоким риском, "
+               "остальные номера видны при наведении. Источник не красный: он может быть жертвой.")
     if network["hidden"]:
         st.caption(f'Скрыто счетов для читаемости графа — {network["hidden"]}.')
     with st.expander("Переводы между этими счетами"):
         st.dataframe([{"Откуда": e["source"], "Куда": e["target"], "Переводов": e["count"],
-                       "Сумма": backend.money(e["amount"]), "Операции": ", ".join(e["tx_ids"])}
-                      for e in network["edges"]], hide_index=True)
+                       "Сумма": backend.money(e["amount"]), "Высшая оценка": e["max_score"],
+                       "Операции": ", ".join(e["tx_ids"])}
+                      for e in sorted(network["edges"], key=lambda e: -e["max_score"])], hide_index=True)
 
 
 def enriched():
@@ -91,13 +185,20 @@ def wallets():
 
 def assistant(result, account):
     state = st.session_state
+    st.markdown("#### ИИ-следователь")
+    score = dict(zip(result.accounts.account, result.accounts.score))[account]
+    wait = ("Объяснение пишет ИИ на этом ноутбуке, обычно около 40 секунд." if score >= HIGH_FROM else
+            "Риск счёта не высокий, поэтому объяснение готово сразу, без ИИ.")
+    st.caption(wait + " Ответ на вопрос: около 3 секунд, первый до 15.")
+    explain = st.button("Объясни этот счёт", icon=":material/auto_awesome:")
     with st.form("question_" + str(state.revision) + "_" + account):
-        question = st.text_input("Вопрос о счёте", placeholder="Почему изменилась роль счёта?")
-        submit = st.form_submit_button("Объясни этот счёт")
-    if submit:
-        with st.spinner("Готовим справку по выписке…"):
-            state.answer = (api.ask(result, account, question) if question.strip()
-                            else api.explain(result, account))
+        question = st.text_input("Вопрос о счёте", placeholder="Куда ушли деньги?")
+        submit = st.form_submit_button("Спросить")
+    if submit and not question.strip():
+        st.info("Напишите вопрос, например: Куда ушли деньги?")
+    elif explain or submit:
+        with st.spinner("ИИ думает…"):
+            state.answer = api.ask(result, account, question) if submit else api.explain(result, account)
         state.pdf = None
     answer = state.answer
     if answer and answer.account == account:
@@ -115,7 +216,7 @@ def assistant(result, account):
 
 def dossier(result, case, account, answer):
     state = st.session_state
-    with st.expander("Досье и выгрузка"):
+    with st.expander("Досье PDF и выгрузка", expanded=True):
         choice = st.radio("Материалы", ["Счёт", "Дело"] if case else ["Счёт"], horizontal=True)
         target = case["id"] if choice == "Дело" else account
         if st.button("Подготовить досье"):
@@ -142,20 +243,20 @@ def case_tools():
     accounts = list(result.accounts.account)
     if case:
         accounts = case["accounts"]
-    left, right = st.columns(2)
+    left, right = st.columns([2, 3], gap="large")
     with left:
         st.subheader("Счёт в деле " + case["id"] if case else "Счёт из выписки")
         account = st.selectbox("Счёт для подробного разбора", accounts,
                                key=f"detail_{state.revision}_{state.selected}")
         answer = assistant(result, account) if config.ASSISTANT else None
-    with right:
         if config.REPORT:
             dossier(result, case, account, answer)
         if config.CRYPTO:
             wallets()
-    depth = st.radio("Расширить граф счёта", [0, 1, 2], horizontal=True,
-                     format_func=["Только дело", "1 переход", "2 перехода"].__getitem__)
-    if depth:
+    with right:
+        st.subheader("Связи счёта " + account)
+        depth = st.radio("Показать соседей", [1, 2], horizontal=True,
+                         format_func={1: "1 переход", 2: "2 перехода"}.get)
         neighbours(result, account, depth)
 
 

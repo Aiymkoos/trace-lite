@@ -29,8 +29,12 @@ def duration(start, end):
     secs = int((end - start).total_seconds())
     if not secs:
         return "Одна операция"
-    mins, sec = divmod(secs, 60)
-    return f"{mins} мин" if mins else f"{sec} с"
+    if secs < 60:
+        return f"{secs} с"
+    days, hours, mins = secs // 86400, secs // 3600 % 24, secs // 60 % 60
+    # Две самые крупные части: «1 д 6 ч», «1 ч 20 мин», «47 мин». Минуты в деле на сутки уже не важны.
+    parts = [(days, "д"), (hours, "ч")] if days else [(hours, "ч"), (mins, "мин")]
+    return " ".join(f"{number} {unit}" for number, unit in parts if number)
 
 
 def csv_text(table):
