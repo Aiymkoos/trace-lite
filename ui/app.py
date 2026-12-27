@@ -1,7 +1,7 @@
 """TRACE Lite · основное окно и навигация."""
 import streamlit as st
 
-from ui import backend, config
+from ui import backend, config, component
 
 VIEWS = {"data": "Данные", "risks": "Риски", "case": "Дело", "quality": "Качество"}
 
@@ -56,5 +56,6 @@ def run():
     if "dataset" not in state:
         st.info("Откройте раздел «Данные» и загрузите выписку или выберите «Демо-данные».")
         return
-    st.subheader(VIEWS[view])
-    st.write(state.dataset.summary)
+    if config.QUALITY and "quality" not in state:
+        state.quality = backend.quality(backend.QUALITY)
+    component.show(view)

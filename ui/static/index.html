@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0c1313">
+<title>TRACE Lite · __TEAM__</title>
+<style>__TRACE_STYLE__</style>
+</head>
+<body>
+<svg class="printDefs" width="0" height="0" aria-hidden="true">
+ <defs>
+  <linearGradient id="foil" x1="0" x2="1" y1=".3" y2=".6">
+   <stop stop-color="var(--foil-a)"/><stop offset=".45" stop-color="var(--foil-b)"/>
+   <stop offset=".66" stop-color="var(--foil-a)"/><stop offset="1" stop-color="var(--foil-b)"/>
+  </linearGradient>
+  <pattern id="hatching" width="3.6" height="3.6" patternTransform="rotate(38)" patternUnits="userSpaceOnUse">
+   <path d="M0 0V4" stroke="currentColor" stroke-width="1.15"/>
+  </pattern>
+ </defs>
+</svg>
+<header class="mast">
+  <div class="wrap mastInner">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path d="M2 14 11 5h27l-4 4H12l-5 5Zm8 0 3-3h19l-3 3H10Zm5 2h5v16l-5 5Zm7 0h4v10l-4 4Z" fill="currentColor"/>
+        <path d="m2 20 4-4 4 4-4 4Z" fill="currentColor"/>
+      </svg>
+      <span>TRACE <b>Lite</b></span><span class="team">__TEAM__</span>
+    </div>
+    <nav aria-label="Разделы" id="nav">
+      <button data-screen="data" data-icon="db">Данные</button>
+      <button data-screen="risks" data-icon="signal">Риски</button>
+      <button data-screen="case" data-icon="graph" aria-current="page">Дело</button>
+      <button data-screen="quality" data-icon="chart">Качество</button>
+    </nav>
+    <div class="utilities">
+      <span class="demo">СНИМОК РАСЧЁТА</span>
+      <button class="iconBtn" id="theme" title="Светлая тема" aria-label="Светлая тема" data-icon="sun"></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>Для интерактивного показа откройте файл в браузере с JavaScript.</noscript>
+  <p id="status" role="alert" hidden></p>
+  <section id="empty" hidden class="card panel"><h2>В этой выписке нет дел</h2><button class="btn" data-jump="data">К операциям</button></section>
+  <section id="case" aria-labelledby="headline">
+    <div class="titleRow">
+      <div class="heading">
+        <button class="iconBtn box" data-jump="risks" data-icon="back" aria-label="К рискам" title="К рискам"></button>
+        <div class="identity">
+          <div class="meta" id="context"></div>
+          <div class="line">
+            <h1><button id="choose" aria-haspopup="dialog" title="Выбрать другое дело">
+              <span id="headline">Дело</span><i data-icon="down"></i>
+            </button></h1>
+            <span class="riskTag" id="risk"></span>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="pinCase" hidden>На доску</button>
+        <button class="btn" id="machineCase" hidden>Машина времени</button>
+        <button class="btn ghost" id="wallet" data-icon="wallet" aria-pressed="false" hidden>Кошельки</button>
+        <button class="btn" id="review" aria-pressed="false" hidden></button>
+      </div>
+    </div>
+    <div class="focusMast">
+      <span>TRACE Lite <b id="focusTitle"></b></span><span class="demo">СНИМОК РАСЧЁТА</span>
+    </div>
+    <div class="desk">
+      <article class="card viewer" aria-label="Путь денег">
+        <div class="canvas" id="face">
+          <div id="filigree" aria-hidden="true"></div>
+          <div id="shimmer" aria-hidden="true"></div>
+          <div class="registerMarks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="summary">
+            <div class="now" role="status" aria-atomic="true">
+              <div class="eyebrow"><span id="kind"></span><span id="journey"></span></div>
+              <strong id="amount"></strong>
+              <span id="statement"></span>
+            </div>
+            <div class="tools">
+              <div class="clock">
+                <div id="dial" aria-hidden="true"></div>
+                <time id="moment" aria-label="Время операции"></time>
+              </div>
+              <button class="iconBtn box" id="expand" title="Режим показа" aria-label="Режим показа" data-icon="expand"></button>
+            </div>
+          </div>
+          <div id="stage" role="group" aria-label="Счета в деле. Выберите счёт, чтобы изучить его операции.">
+            <div id="world"><div id="routes" aria-hidden="true"></div>
+            <div id="nodes"></div></div>
+            <div id="stream" hidden></div>
+            <div id="profile" role="group" aria-label="Суммы по шагам" hidden></div>
+          </div>
+          <div class="legend">
+            <div class="sceneModes" role="group" aria-label="Вид дела">
+              <button id="mapMode" aria-pressed="true" data-icon="graph">Маршрут</button>
+              <button id="barMode" aria-pressed="false" data-icon="profile">Суммы</button>
+              <button id="ribbonMode" aria-pressed="false" hidden>Лента</button>
+            </div>
+            <div class="key" id="key">
+              <span><i></i>Текущий</span><span><i></i>Прошедшие</span>
+              <span id="walletKey" hidden><i></i>Вероятная связь</span>
+            </div>
+            <small id="profileHint" hidden>Сумма каждого шага в тенге</small>
+          </div>
+        </div>
+        <div class="deck">
+          <div class="transport">
+            <button id="prev" class="iconBtn" title="Предыдущий шаг (←)" aria-label="Предыдущий шаг" data-icon="prev"></button>
+            <button id="play" class="btn primary" aria-keyshortcuts="Space" data-icon="play">Пуск</button>
+            <button id="next" class="iconBtn" title="Следующий шаг (→)" aria-label="Следующий шаг" data-icon="next"></button>
+          </div>
+          <div class="rail">
+            <div id="ruler" aria-hidden="true"></div>
+            <input type="range" id="time" min="0" step="1" value="0" aria-label="Шкала времени">
+            <div id="ticks"></div>
+          </div>
+          <label class="speed">
+            <select id="speed" aria-label="Скорость воспроизведения" title="Скорость воспроизведения">
+              <option value=".5">0,5×</option><option value="1" selected>1×</option>
+              <option value="1.5">1,5×</option><option value="2">2×</option>
+            </select>
+            <i data-icon="down"></i>
+          </label>
+        </div>
+      </article>
+      <aside class="card history" aria-label="Хронология дела">
+        <div class="stub">
+          <div class="serial"><span id="folio"></span><i id="bars" aria-hidden="true"></i><span id="sealReview" hidden>На проверке</span></div>
+          <div class="historyTop"><h2>Хронология</h2><span id="counter"></span></div>
+        </div>
+        <div id="sequence"></div>
+        <div class="tear"><button class="related" id="linker" hidden></button></div>
+      </aside>
+    </div>
+    <div class="toolbar" id="caseActions"></div>
+  </section>
+  <section id="data" hidden>
+    <div class="titleRow"><div><h1>Выписка</h1><p id="filename"></p></div>
+      <div class="actions">
+        <button id="csv" class="btn" data-icon="download">Скачать CSV</button>
+        <button class="btn primary" data-jump="risks">Перейти к рискам <i data-icon="arrow"></i></button>
+      </div>
+    </div>
+    <div id="totals" class="stats"></div>
+    <div id="dataTable"><div class="card ledger">
+      <div class="tableHead">
+        <div class="switch"><button id="transactions" aria-pressed="true">Операции</button><button id="accounts" aria-pressed="false">Счета</button></div>
+        <div class="inputs">
+          <label class="search"><i data-icon="search"></i><input type="search" id="query" placeholder="Счёт, операция, причина" aria-label="Поиск по выписке"></label>
+          <select id="filter" aria-label="Уровень риска"><option value="">Любой риск</option></select>
+        </div>
+      </div>
+      <div id="ledger"></div><div class="toolbar pager" id="pager"></div>
+    </div>
+    </div><p class="footnote">В автономной версии показана учебная выписка. Для загрузки своего CSV откройте приложение Streamlit.</p>
+  </section>
+  <section id="risks" hidden>
+    <div class="titleRow">
+      <div><h1>Дела по уровню риска</h1><p>Сначала показаны дела с самой высокой оценкой.</p></div>
+      <div class="actions"><button class="btn" id="marked" aria-pressed="false" hidden></button><button class="btn" data-jump="data" data-icon="db">Все операции</button></div>
+    </div>
+    <div id="bench" class="toolbar"></div>
+    <div id="lab"></div>
+    <div class="toolbar"><h2 id="caseCount"></h2><label class="search"><i data-icon="search"></i><input type="search" id="caseQuery" placeholder="Дело, счёт или схема" aria-label="Фильтр дел"></label></div>
+    <div id="cards"></div>
+    <div id="extras"></div>
+    <div id="riskTable"></div>
+  </section>
+  <section id="quality" hidden>
+    <div class="titleRow"><div><h1>Качество проверки</h1><p>Учебные результаты по отдельной выборке с разметкой.</p></div></div>
+    <div id="results"></div>
+  </section>
+</main>
+<footer class="wrap">
+  <div><i data-icon="shield"></i>Оценка — подсказка. Решение принимает человек.</div>
+  <div id="shortcuts"><kbd>Пробел</kbd> Пуск / пауза <kbd>←</kbd><kbd>→</kbd> По шагам <kbd>M</kbd> Вид <kbd>F</kbd> Показ</div>
+  <span class="credit">__TEAM__</span>
+</footer>
+<dialog id="detail" aria-labelledby="detailTitle">
+  <div class="modalTop"><h2 id="detailTitle"></h2><button class="iconBtn" id="close" data-icon="close" title="Закрыть" aria-label="Закрыть"></button></div>
+  <div id="detailBody"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script id="transfers" type="application/json">__TRACE_DATA__</script>
+<script>__TRACE_LIBRARY__</script>
+<script>__TRACE_PLAYER__</script>
+</body>
+</html>
