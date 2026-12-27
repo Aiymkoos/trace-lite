@@ -26,6 +26,11 @@ def receive(key):
         state.pending = event["view"]
     if state.dataset.result.case(event.get("caseId")):
         state.selected = event["caseId"]
+    target = event.get("inspectAccount")
+    if isinstance(target, str) and target in state.dataset.result.accounts.account.values:
+        state.neighbour_target = target
+    else:
+        state.neighbour_target = None
     if isinstance(event.get("annotations"), dict):
         state.annotations = event["annotations"]
 

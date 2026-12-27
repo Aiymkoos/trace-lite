@@ -57,6 +57,10 @@ def test_callbacks_and_downloads():
     next(b for b in app.button if b.label == "Пример с кошельками").click().run()
     assert not app.exception
     assert len(app.session_state.links) == 5
+    app.session_state["neighbour_target"] = "ACC0188"
+    app.run()
+    assert not app.exception and app.get("plotly_chart")
+    assert any("ACC0188" in h.value for h in app.subheader)
 
 
 def test_separate_results(sample):
@@ -70,3 +74,33 @@ def test_separate_results(sample):
     single = backend.load(sample.original.head(1).to_csv(index=False).encode())
     assert not single.snapshot()["cases"]
     assert len(single.snapshot()["operations"]) == 1
+
+
+def test_upload_recovery_and_new_session(monkeypatch, sample):
+    import io
+    import streamlit as st
+    upload = io.BytesIO(b"")
+    upload.name = "upload.csv"
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: upload)
+    app = AppTest.from_file("app.py", default_timeout=45).run()
+    app.button[0].click().run()
+    app.session_state.annotations = {"reviews": {"D05": {"status": "Проверено"}}}
+    app.button[1].click().run()
+    assert not app.exception and app.error
+    assert app.session_state.annotations["reviews"] and app.session_state.revision == 1
+    upload.write(sample.original.head(1).to_csv(index=False).encode())
+    app.button[1].click().run()
+    assert not app.exception and not app.error
+    assert app.session_state.annotations == {} and app.session_state.revision == 2
+    assert app.session_state.selected is None and app.session_state.pdf is None
+
+
+def test_template_is_labelled(monkeypatch):
+    monkeypatch.setenv("TRACE_AI_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("TRACE_AI_TIMEOUT", "0.2")
+    app = AppTest.from_file("app.py", default_timeout=45).run()
+    app.button[0].click().run()
+    app.radio[0].set_value("case").run()
+    next(b for b in app.button if b.label == "Объясни этот счёт").click().run()
+    assert not app.exception
+    assert any(h.value == "Шаблон, без ИИ" for h in app.subheader)

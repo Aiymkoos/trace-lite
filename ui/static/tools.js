@@ -18,6 +18,7 @@
   }
   function launch(mode,id){
     if(id){focusAccount=id;dateIndex=0;}
+    if(mode!=="review")reviewFilter="";
     panel=mode;
     if(screen!=="risks")changeScreen("risks");
     else {if($("detail").open)$("detail").close();renderLab();}
@@ -26,7 +27,11 @@
   function renderLab(){
     machine?.pause();machine=null;
     const tabs=modes.map(([id,label,_,symbol])=>{
-      const b=btn("btn",()=>{panel=panel===id?"":id;renderLab();},icon(symbol),label);
+      const b=btn("btn",()=>{
+        panel=panel===id?"":id;
+        if(reviewFilter){reviewFilter="";renderCards();}
+        renderLab();
+      },icon(symbol),label);
       pressed(b,panel===id);return b;
     });
     put("bench",...tabs);
@@ -53,11 +58,15 @@
         :btn("btn",()=>inspect(t.receiver),"Получатель",icon("receive"));
       const actions=div("bar",btn("btn",()=>inspectTransfer(t),"Детали"),next);
       if(flags.board)actions.append(pinButton("tx",t.id));
+      const explanation=normal.find(n=>n.ids.includes(id));
+      const reasons=div("why",...t.reasons.map(reason=>make("p","",reason)));
+      if(explanation)reasons.prepend(btn("textLink",()=>modal(explanation.title,
+        note(t.id,explanation.explanation),btn("btn",()=>inspectTransfer(t),"Открыть операцию")),explanation.title));
       const receipt=div("card verdict",Engraving.rose(i?16:12,true),
         div("factLine",select,level(t)),
         div("quote",div("",make("strong","",t.amount),make("p","",t.sender+" → "+t.receiver),
         make("small","",t.time)),score),
-        div("why",...t.reasons.map(reason=>make("p","",reason))),actions);
+        reasons,actions);
       receipt.dataset.risk=t.level;return receipt;
     });
     return div("duel",ids,...sides);
@@ -121,11 +130,11 @@
       const x=i*width,u=x+width,m=(x+u)/2;
       const path="M"+x+" "+(100-h(i))+" C"+m+" "+(100-h(i))+" "+m+" "+(100-h(i+1))+" "+u+" "+(100-h(i+1))+
         " V"+(100+h(i+1))+" C"+m+" "+(100+h(i+1))+" "+m+" "+(100+h(i))+" "+x+" "+(100+h(i))+"Z";
-      band.append(svg("path",{d:path,fill:i<active?"var(--past)":"var(--ghost)",opacity:i<active?.5:.15}));
+      band.append(svg("path",{d:path,fill:i<active?"var(--past)":"var(--ghost)",opacity:i<active ? .5:.15}));
       for(let j=-8;j<=8;j++){
         const a=100+j*h(i)/8,b=100+j*h(i+1)/8;
         band.append(svg("path",{d:"M"+x+" "+a+" C"+m+" "+a+" "+m+" "+b+" "+u+" "+b,
-          stroke:i<active?"var(--past)":"var(--ghost)",fill:"none","stroke-width":j%8?.9:2,opacity:i<active?.84:.5}));
+          stroke:i<active?"var(--past)":"var(--ghost)",fill:"none","stroke-width":j%8 ? .9 : 2,opacity:i<active ? .84:.5}));
       }
     }
     rows.forEach((r,i)=>{

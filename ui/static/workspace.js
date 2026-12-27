@@ -11,7 +11,9 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const annotations=boot.annotations||{};
   const reviews=annotations.reviews||{}, marks=new Set(Object.keys(reviews));
   let syncing=true, page=0, panel="", machine, reviewFilter="";
-  const commit=()=>{if(!syncing)send({view:screen,caseId:current?.id,annotations:{reviews,board}});};
+  const commit=(extra={})=>{
+    if(!syncing)send({view:screen,caseId:current?.id,annotations:{reviews,board},...extra});
+  };
   const icons = {
     profile:"M3 20h18M5 16V7h2v9M11 16V3h2v13m4 0v-5h2v5",
     db:"M4 5c0-4 16-4 16 0s-16 4-16 0Zm0 0v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0",
@@ -280,7 +282,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     $("nodes").style.setProperty("--r",layout.r+"px");
     for(const {name,node} of nodes){
       const [x,y]=layout.nodes[name];
-      node.dataset.side=x>layout.w*.7?"right":x>layout.w*.32?"above":"left";
+      node.dataset.side=x===176?"left":x===layout.w-176?"right":"above";
       node.style.left=x+"px"; node.style.top=y+"px";
     }
     updateTicks();
@@ -320,7 +322,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       put("counter","Шаг "+(i+1)+" из "+rows.length);
       $("time").value=i;
       const manual=$("manualStep");
-      if(manual){manual.value=i+1;manual.setAttribute("aria-valuetext","Шаг "+(i+1));}
+      if(manual){manual.value=i+1;manual.parentElement.firstElementChild.textContent="Ручной режим · Шаг "+(i+1);manual.setAttribute("aria-valuetext","Шаг "+(i+1));}
       $("time").style.setProperty("--pct",i*100/Math.max(1,last)+"%");
       $("time").setAttribute("aria-valuetext",$("counter").textContent+" · "+row.time);
       const seen=new Set(rows.slice(0,i).flatMap(r=>[r.sender,r.receiver]));
@@ -481,6 +483,10 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const blocks=[meta,make("p","",a.reasons.join(" · "))];
     if(inside && current.reasons[id])blocks.push(note(current.id+" · "+inside,current.reasons[id]));
     accountTools(id,blocks);
+    if(boot.key)blocks.push(btn("btn",()=>{
+      $("detail").close();
+      commit({view:"case",inspectAccount:id});
+    },"Открыть граф соседей",icon("graph")));
     const related=bankCases.filter(c=>c.roles[id]);
     if(related.length){
       blocks.push(make("h3","",linkers[id]?"Связной · роли в делах":"Роль в деле"));
@@ -498,16 +504,6 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
         span("",(sent?"На "+t.receiver:"От "+t.sender)+" · "+t.amount,
           make("small","",t.id+" · "+t.time)),icon("right"));
       blocks.push(row);
-    }
-    if(a.explanation){
-      const box=note("Шаблон, без ИИ · по всей выписке",a.explanation);box.hidden=true;
-      const explain=btn("btn",()=>{
-        box.hidden=!box.hidden;explain.setAttribute("aria-expanded",String(!box.hidden));
-        explain.textContent=box.hidden?"Объясни этот счёт":"Скрыть объяснение";
-        if(!box.hidden)box.scrollIntoView({block:"nearest"});
-      },"Объясни этот счёт");
-      explain.setAttribute("aria-expanded","false");
-      blocks.push(explain,box);
     }
     modal("Счёт "+id,...blocks);
   }
@@ -556,7 +552,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const query=$("caseQuery").value.trim().toLowerCase();
     const list=bankCases.filter(c=>(!markOnly||marked(c)) && (!reviewFilter||reviews[c.id]?.status===reviewFilter)
       && [c.id,c.name,...Object.keys(c.roles),...c.rows.map(t=>t.id)].join(" ").toLowerCase().includes(query));
-    put("caseCount","Дела · "+list.length);
+    put("caseCount","Дела · "+list.length+(reviewFilter?" · "+reviewFilter:""));
     const items=list.map(c=>{
       const meta=div("caseMeta",span("",c.date),span("",c.duration),span("","Счетов · "+c.accounts));
       return btn("card caseCard",()=>openCase(c),div("factLine",c.id,riskTag(c)),
@@ -590,9 +586,10 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       ["Операция","Дата и время","Отправитель","Получатель","Сумма","Риск","Причины"];
     const head=make("thead","",make("tr","",...fields.map(k=>make("th","",k))));
     const body=make("tbody");
+    const records=[fields];
     let count=0;const per=30;
     function add(parts){
-      const i=count++;if(i<page*per||i>=(page+1)*per)return;
+      count++;
       const row=make("tr","",...parts.map((part,i)=>{
         const cell=make("td","",part);cell.dataset.label=fields[i];return cell;
       }));
@@ -605,6 +602,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(accountMode){
       for(const [id,a] of Object.entries(accounts).sort((a,b)=>b[1].score-a[1].score)){
         if(!match(a,[id,a.role,a.group]))continue;
+        records.push([id,a.role,...(groupSet.length?[a.group||"Без группы"]:[]),a.score+" · "+a.level,a.reasons.join(" · ")]);
+        if(count<page*per||count>=(page+1)*per){count++;continue;}
         const group=span("pill",a.group||"Без группы");
         if(a.group)group.style.color="var(--"+["accent","sky","violet","gold"][groupSet.indexOf(a.group)%4]+")";
         add([link(id),a.role,...(groupSet.length?[group]:[]),level(a),a.reasons.join(" · ")]);
@@ -612,13 +611,24 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     }else{
       for(const t of operations){
         if(!match(t,[t.id,t.time,t.sender,t.receiver,t.amount,...t.cases.map(id=>jumpTo(id)?.name)]))continue;
+        records.push([t.id,t.time,t.sender,t.receiver,t.amount,t.score+" · "+t.level,t.reasons.join(" · ")]);
+        if(count<page*per||count>=(page+1)*per){count++;continue;}
         add([btn("textLink",()=>inspectTransfer(t),t.id),t.time,link(t.sender),link(t.receiver),t.amount,level(t),t.reasons.join(" · ")||"—"]);
       }
     }
     const previous=btn("btn",()=>{page--;renderLedger();},"Назад");
     const next=btn("btn",()=>{page++;renderLedger();},"Далее");
     previous.disabled=!page;next.disabled=count<=(page+1)*per;
-    put("pager",previous,span("",count?1+page*per+"–"+Math.min(count,(page+1)*per)+" из "+count:"Нет строк"),next);
+    const download=btn("btn",()=>{
+      const quote=v=>{
+        const s=String(v);
+        return '"'+(/^\s*[=+@-]/.test(s)?"'":"")+s.replaceAll('"','""')+'"';
+      };
+      const csv=records.map(row=>row.map(quote).join(";")).join("\r\n");
+      saveFile(accountMode?"TRACE-accounts.csv":"TRACE-risks.csv","\uFEFF"+csv,"text/csv;charset=utf-8");
+    },icon("download"),"Результаты CSV");
+    download.disabled=!count;
+    put("pager",download,previous,span("",count?1+page*per+"–"+Math.min(count,(page+1)*per)+" из "+count:"Нет строк"),next);
     put("ledger",body.children.length?make("table","",head,body):div("empty","Совпадений нет. Измените запрос или уровень риска."));
   }
   function renderQuality(){
@@ -629,9 +639,12 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       stat("Ложные тревоги",String(q.false_alarms),"flag"),stat("Точность",pct(q.precision),"chart",q.precision),
       stat("Полнота",pct(q.recall),"signal",q.recall));
     const details=div("card panel",make("h2","","Ошибки на проверке"));
+    const table=make("table"),body=make("tbody");
+    table.append(make("thead","",make("tr","",...["Тип","Операция","Данные и причины"].map(h=>make("th","",h)))),body);
     for(const [name,list] of [["Пропуск",q.missed],["Ложная тревога",q.false_alarm_items]]){
-      for(const item of list)details.append(fact(name+" · "+item.id,item.explanation));
+      for(const item of list)body.append(make("tr","",make("td","",name),make("td","",item.id),make("td","",item.explanation)));
     }
+    details.append(body.children.length?table:div("note","В этом наборе ошибок нет."));
     const caveats=div("card panel",make("h2","","Ограничения"),
       ...q.limitations.map(item=>div("fact",make("p","",item))),
       note("Учебная выборка","Показатели относятся только к загруженной выборке с разметкой."));

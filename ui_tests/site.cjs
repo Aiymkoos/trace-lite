@@ -58,7 +58,7 @@ class Element {
   scrollIntoView(){}
   animate(){this.animations=(this.animations||0)+1;return {cancel(){}};}
 }
-function session({blocked=false,flags=true,reduced=false}={}){
+function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false}={}){
   const list=Array.from(html.split("<script")[0].matchAll(/<([a-z0-9]+)\b([^>]*)>/g),m=>{
     const n=new Element(m[1]);
     n.id=m[2].match(/\bid="([^"]+)"/)?.[1];
@@ -68,6 +68,7 @@ function session({blocked=false,flags=true,reduced=false}={}){
   });
   const els=Object.fromEntries(list.filter(n=>n.id).map(n=>[n.id,n]));
   const data=structuredClone(snapshot);
+  if(empty){data.cases=[];data.operations=[data.operations[0]];data.linkers={};data.normal=[];}
   if(!flags){
     data.cases=data.cases.filter(c=>!c.wallets);data.quality=null;data.linkers={};data.normal=[];data.review=false;Object.keys(data.flags).forEach(k=>data.flags[k]=false);
     Object.values(data.accounts).forEach(a=>{a.group=null;a.explanation=null;});
@@ -75,7 +76,7 @@ function session({blocked=false,flags=true,reduced=false}={}){
   els.dataTable.children=[new Element("div")];
   const idList=list.filter(n=>n.id);
   assert.equal(idList.length,Object.keys(els).length);
-  els.transfers=new Element("script");els.transfers.textContent=JSON.stringify(data);
+  els.transfers=new Element("script");els.transfers.textContent=JSON.stringify(embedded?null:data);
   els.nav.children=list.filter(n=>n.dataset.screen);
   els.speed.value="1";
   const events={},errors=[],paints=[];
@@ -89,8 +90,10 @@ function session({blocked=false,flags=true,reduced=false}={}){
     addEventListener:(key,fn)=>events[key]=fn
   };
   doc.documentElement.dataset.theme="night";
-  const context={
-    window:{scrollTo(){},addEventListener(){}},document:doc,console:{error:err=>errors.push(err)},
+  const messages=[],parent={postMessage:msg=>messages.push(msg)};
+  doc.body.classList.add=()=>{};doc.body.getBoundingClientRect=()=>({height:700});
+  const context={parent,ResizeObserver:class{observe(){}},
+    window:{parent,scrollTo(){},addEventListener:(key,fn)=>events[key]=fn},document:doc,console:{error:err=>errors.push(err)},
     getComputedStyle:()=>({getPropertyValue:()=>"#ffffff"}),matchMedia:()=>({matches:reduced}),
     setTimeout:()=>1,clearTimeout(){},
     requestAnimationFrame:fn=>fn(),
@@ -100,8 +103,10 @@ function session({blocked=false,flags=true,reduced=false}={}){
     }
   };
   vm.runInNewContext(scripts.at(-1),context);
+  const render=view=>events.message({source:parent,data:{type:"streamlit:render",args:{view,key:"demo",payload:JSON.stringify(data)}}});
+  if(embedded)render("data");
   if(errors.length)throw errors[0];
-  return {e:els,events,paints,tab:i=>els.nav.children[i].click()};
+  return {e:els,events,paints,messages,render,tab:i=>els.nav.children[i].click()};
 }
 
 function walk(n){
@@ -157,4 +162,22 @@ test("Каждое дело и кошельки",async()=>{
     assert.equal(Object.keys(p.nodes).length,Object.keys(c.roles).length);
     for(const edge of p.edges)assert.ok(edge.line.every(([x,y])=>x>=0&&x<=p.w&&y>=0&&y<=p.h));
   }
+});
+
+test("Компонент согласует экран со Streamlit, воспроизведение не шлёт события",async()=>{
+  const {e,render,messages}=session({embedded:true});
+  assert.equal(messages[0].type,"streamlit:componentReady");
+  render("risks");find(e.lab,"Открыть дело").click();
+  const values=()=>messages.filter(m=>m.type==="streamlit:setComponentValue");
+  assert.equal(values().at(-1).value.view,"case");assert.equal(values().at(-1).value.caseId,"D05");
+  render("case");
+  const length=values().length;
+  e.play.click();e.play.click();e.next.click();await later();
+  assert.equal(values().length,length);
+  assert.equal(e.counter.textContent,"Шаг 2 из 5");
+});
+test("Выписка без дел сохраняет рабочую таблицу",()=>{
+  const {e,tab}=session({empty:true});
+  tab(2);assert.equal(e.empty.hidden,false);
+  tab(0);assert.match(e.ledger.textContent,/T000001/);
 });

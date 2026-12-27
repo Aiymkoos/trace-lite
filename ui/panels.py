@@ -157,3 +157,14 @@ def case_tools():
                      format_func=["Только дело", "1 переход", "2 перехода"].__getitem__)
     if depth:
         neighbours(result, account, depth)
+
+
+def account_graph(result, account):
+    st.subheader("Связи счёта " + account)
+    col, close = st.columns([3, 1])
+    depth = col.radio("Показать соседей", [1, 2], horizontal=True,
+                      format_func={1: "1 переход", 2: "2 перехода"}.get)
+    if close.button("Вернуться к делу"):
+        st.session_state.neighbour_target = None
+        st.rerun()
+    neighbours(result, account, depth)

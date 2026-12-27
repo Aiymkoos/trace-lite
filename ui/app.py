@@ -23,6 +23,7 @@ def open_file(source, name="transactions.csv"):
     if not first and dataset.result.cases:
         first = dataset.result.cases[0]["id"]
     state.update(dataset=dataset, revision=state.get("revision", 0)+1, selected=first, wallet_checked=False,
+                 neighbour_target=None,
                  links=[], annotations={}, answer=None, pdf=None, enriched=0)
     st.success("Выписка загружена. Выберите раздел «Риски».")
 
@@ -65,6 +66,11 @@ def run():
         state.quality = backend.quality(backend.QUALITY)
     if view == "quality":
         panels.quality_source()
+    if view != "case":
+        state.neighbour_target = None
+    if state.neighbour_target:
+        panels.account_graph(state.dataset.result, state.neighbour_target)
+        return
     component.show(view)
     if view == "case":
         panels.case_tools()

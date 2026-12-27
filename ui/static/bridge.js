@@ -1,6 +1,6 @@
 // Данные сессии не записываются в каталог статических файлов.
 (() => {
-  let sync;
+  let sync, revision, sequence=0;
   const snapshot=JSON.parse(document.getElementById("transfers").textContent);
   function post(type,fields){
     window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:"+type,...fields},"*");
@@ -27,8 +27,10 @@
   window.addEventListener("message",event=>{
     if(event.source!==parent || event.data?.type!=="streamlit:render")return;
     const args=event.data.args;
+    if(sync && revision!==args.key){window.location.reload();return;}
+    revision=args.key;
     if(sync)sync(args.view);
-    else start(JSON.parse(args.payload),args,value=>post("setComponentValue",{dataType:"json",value}));
+    else start(JSON.parse(args.payload),args,value=>post("setComponentValue",{dataType:"json",value:{...value,sequence:++sequence}}));
     fit();
   });
   post("componentReady",{apiVersion:1});
