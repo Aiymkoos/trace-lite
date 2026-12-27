@@ -7,6 +7,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const {cases,accounts,operations,linkers,normal,quality} = demo;
   for(const map of [accounts,linkers,...cases.map(c=>c.roles)])Object.setPrototypeOf(map,null);
   const bankCases = cases.filter(c=>!c.wallets);
+  // Стабильная сортировка оставляет исходную хронологию при равных оценках.
+  const byRisk=operations.slice().sort((a,b)=>b.score-a.score);
   const flags=demo.flags, txById=new Map(operations.map(t=>[t.id,t]));
   const annotations=boot.annotations||{};
   const reviews=annotations.reviews||{}, marks=new Set(Object.keys(reviews));
@@ -440,6 +442,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(!current)$("case").hidden=true;
     $("shortcuts").hidden=next!=="case" || !current;
     if(next==="risks" || next==="data"){
+      page=0;
       $(next==="risks"?"riskTable":"dataTable").append(ledger);
       renderLedger();
     }
@@ -609,7 +612,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
         add([link(id),a.role,...(groupSet.length?[group]:[]),level(a),a.reasons.join(" · ")]);
       }
     }else{
-      for(const t of operations){
+      for(const t of screen==="risks"?byRisk:operations){
         if(!match(t,[t.id,t.time,t.sender,t.receiver,t.amount,...t.cases.map(id=>jumpTo(id)?.name)]))continue;
         records.push([t.id,t.time,t.sender,t.receiver,t.amount,t.score+" · "+t.level,t.reasons.join(" · ")]);
         if(count<page*per||count>=(page+1)*per){count++;continue;}

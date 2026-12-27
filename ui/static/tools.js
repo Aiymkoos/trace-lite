@@ -1,8 +1,19 @@
   // Аналитические представления используют только результаты API.
   const board=annotations.board||{cards:[],lines:[]};
   const linked=Object.keys(linkers);
-  const pair=["T000277","T000743"].map((id,i)=>txById.has(id)?id:operations[i]?.id);
-  if(pair[0]===pair[1])pair[1]=operations.find(t=>t.id!==pair[0])?.id;
+  function comparisonPair(){
+    if(byRisk.length<2)return [];
+    // В учебной выписке несколько максимумов. Для видео сохраняем знакомую пару.
+    const preferred=txById.get("T000743");
+    const top=preferred && preferred.score===byRisk[0].score && txById.has("T000277")?preferred:byRisk[0];
+    const rest=byRisk.filter(t=>t!==top);
+    const ordinary=rest.filter(t=>!t.cases.length && t.level!=="высокий");
+    // Если все попали в дела, берём минимальную оценку, не называя платёж обычным.
+    const pool=ordinary.length?ordinary:rest.filter(t=>t.score===rest.at(-1).score);
+    const large=pool.reduce((a,b)=>b.value>a.value?b:a);
+    return [large.id,top.id];
+  }
+  const pair=comparisonPair();
   let focusAccount=linked.includes("ACC0188")?"ACC0188":linked[0], dateIndex=0;
   const modes=[
     ["compare","Почему система так решила?",flags.compare&&operations.length>1,"signal"],

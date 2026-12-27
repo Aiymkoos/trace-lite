@@ -58,7 +58,7 @@ class Element {
   scrollIntoView(){}
   animate(){this.animations=(this.animations||0)+1;return {cancel(){}};}
 }
-function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false}={}){
+function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null}={}){
   const list=Array.from(html.split("<script")[0].matchAll(/<([a-z0-9]+)\b([^>]*)>/g),m=>{
     const n=new Element(m[1]);
     n.id=m[2].match(/\bid="([^"]+)"/)?.[1];
@@ -68,6 +68,7 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
   });
   const els=Object.fromEntries(list.filter(n=>n.id).map(n=>[n.id,n]));
   const data=structuredClone(snapshot);
+  if(custom)custom(data);
   if(empty){data.cases=[];data.operations=[data.operations[0]];data.linkers={};data.normal=[];}
   if(!flags){
     data.cases=data.cases.filter(c=>!c.wallets);data.quality=null;data.linkers={};data.normal=[];data.review=false;Object.keys(data.flags).forEach(k=>data.flags[k]=false);
@@ -180,4 +181,17 @@ test("Выписка без дел сохраняет рабочую табли�
   const {e,tab}=session({empty:true});
   tab(2);assert.equal(e.empty.hidden,false);
   tab(0);assert.match(e.ledger.textContent,/T000001/);
+});
+test("Контраст кнопки, выбор пары и разный порядок на двух экранах",()=>{
+  assert.ok(html.includes(".actions .btn:not(.primary){background:transparent}"));
+  const {e,tab}=session({custom:d=>{
+    const tx=d.operations[0];
+    d.operations=[["A",0,50],["B",0,100],["C",96,600],["D",5,800],["E",84,9000]].map(([id,score,value])=>
+      ({...tx,id,score,value,level:score>70?"высокий":"низкий",cases:score>70?["D01"]:[]}));
+  }});
+  assert.deepEqual(walk(e.lab).filter(n=>n.tagName==="INPUT").map(n=>n.value),["D","C"]);
+  const ids=()=>walk(e.ledger).filter(n=>n.dataset.kind==="operations").map(n=>n.children[0].textContent);
+  assert.deepEqual(ids(),["C","E","D","A","B"]);
+  tab(0);assert.deepEqual(ids(),["A","B","C","D","E"]);
+  tab(1);assert.deepEqual(ids(),["C","E","D","A","B"]);
 });
