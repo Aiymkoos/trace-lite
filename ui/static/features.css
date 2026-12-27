@@ -31,12 +31,12 @@ body.focus #caseActions{display:none}
 
 /* Контрастные оттиски одной выписки */
 .duel,.totalsPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.verdict,.timeline,.rolePrint{position:relative;isolation:isolate;overflow:hidden}
+.verdict,.rolePrint{position:relative;isolation:isolate;overflow:hidden}
 .verdict{--print:var(--past);display:flex;flex-direction:column;gap:20px;padding:var(--pad);background:linear-gradient(120deg,var(--map),var(--panel));border-top:3px solid var(--print)}
 .verdict[data-risk="средний"]{--print:var(--gold)}
 .verdict[data-risk="высокий"]{--print:var(--coral)}
 .verdict>.rosette,.rolePrint>.rosette{position:absolute;z-index:-1;right:-9%;top:-32%;width:62%;height:auto;opacity:.13;color:var(--print,var(--past));pointer-events:none}
-.verdict .factLine,.timeline .factLine{flex-wrap:wrap;gap:10px}
+.verdict .factLine{flex-wrap:wrap;gap:10px}
 .field{display:block;min-width:0;max-width:100%;padding:10px 14px;color:var(--fg);font:16px var(--font);border:1px solid var(--border);border-radius:8px;background:var(--field)}
 textarea.field{display:block;width:100%;resize:vertical;min-height:100px}
 .field:focus-visible,.handle:focus-visible{outline:2px solid var(--past)}
@@ -58,24 +58,13 @@ textarea.field{display:block;width:100%;resize:vertical;min-height:100px}
 #cards{max-height:890px;overflow:auto;overscroll-behavior:auto;scrollbar-width:thin;scrollbar-color:var(--ghost) var(--field);padding:3px 8px 3px 3px}
 #cards:empty{display:none}
 #lab,#cards{animation:appear .26s both}
-.timeline{padding:var(--pad);background:radial-gradient(ellipse at 15% 64%,var(--node-bg),var(--panel) 58%)}
-.timeline>.factLine{margin-bottom:24px}
-.track,.counts{position:relative;display:flex;gap:12px;overflow:auto;scrollbar-width:thin}
+.counts{position:relative;display:flex;gap:12px;overflow:auto;scrollbar-width:thin}
 .event{display:grid;gap:8px;text-align:left;flex:1 0 195px;min-width:0;padding:20px;border:1px solid var(--border);border-top:3px solid var(--ghost);border-radius:10px;background:var(--field)}
 .event strong{font:500 clamp(22px,1.7vw,36px)/1.1 var(--book);text-transform:capitalize}
 .event span{color:var(--muted);font-size:16px}
 .event:hover,.event[data-state=past]{border-color:var(--past)}
 .event[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tone)}
-.episode{display:grid;grid-template-columns:1.1fr 1.2fr auto;align-items:center;gap:20px;min-height:218px;padding-block:18px}
-.rolePrint{padding:20px 4px}
-.rolePrint strong{display:block;margin:12px 0;text-transform:capitalize;color:var(--sky);font-size:clamp(28px,2.45vw,45px)}
-.rolePrint>.rosette{top:0;right:-20%;opacity:.2}
-.flows,.journal,.hourRows{overflow:auto;max-height:190px}
-.transfer{display:grid;grid-template-columns:54px 1fr auto 1fr 1.3fr;gap:10px;align-items:center;font:16px var(--mono);padding:15px 4px;width:100%;border-bottom:1px solid var(--line)}
-.transfer time{color:var(--muted)}.transfer strong{text-align:right;color:var(--accent)}
-.transfer:hover{background:var(--hover)}
-.transportTime{border-top:1px dashed var(--border);padding-top:18px}
-.transportTime input,.manual input{accent-color:var(--accent);flex:1;min-width:80px}
+.journal,.hourRows{overflow:auto;max-height:190px}
 .manual{padding:10px 16px;border:1px solid var(--line);border-radius:10px}
 .manual summary{cursor:pointer}
 .manual input{display:block;margin:12px 0;width:100%}
@@ -112,9 +101,9 @@ body.embedded #cards{max-height:480px}
 body.embedded #detail{top:16px;max-height:min(700px,90vh)}
 body.embedded main{max-height:920px;overflow:auto;scrollbar-width:thin}
 body.embedded .titleRow{margin-top:4px}
-@media(max-width:1120px){.episode{grid-template-columns:1fr 1fr}.episode>.btn{grid-column:1/-1}.grade{width:83px;padding-top:27px;font-size:22px}.grade small{font-size:11px}}
-@media(max-width:880px){.duel,.episode{grid-template-columns:1fr}.counts,.track{scroll-snap-type:x mandatory}.event{scroll-snap-align:start}.timeline,.verdict,#lab .panel{padding:16px}#bench,#lab .bar{gap:8px}.transfer{font-size:14px}.verdict{gap:16px}.grade{display:none}.toolbar{justify-content:flex-start}.timeline .ticker{font-size:13px}}
-@media(max-width:560px){.transfer{grid-template-columns:1fr auto 1fr;gap:6px}.transfer time{grid-row:1;grid-column:1}.transfer strong{grid-row:1;grid-column:2/4}.transfer span,.transfer .ico{grid-row:2}.event{flex-basis:165px;padding:13px}.event strong{font-size:19px}.verdict input{width:120px}#bench .btn,#lab .btn{font-size:14px;padding:8px 11px}.bar select{max-width:100%}.verdict .pill{font-size:13px}}
+@media(max-width:1120px){.grade{width:83px;padding-top:27px;font-size:22px}.grade small{font-size:11px}}
+@media(max-width:880px){.duel,.counts{scroll-snap-type:x mandatory}.event{scroll-snap-align:start}.verdict,#lab .panel{padding:16px}#bench,#lab .bar{gap:8px}.verdict{gap:16px}.grade{display:none}.toolbar{justify-content:flex-start}}
+@media(max-width:560px){.event{flex-basis:165px;padding:13px}.event strong{font-size:19px}.verdict input{width:120px}#bench .btn,#lab .btn{font-size:14px;padding:8px 11px}.bar select{max-width:100%}.verdict .pill{font-size:13px}}
 @media(prefers-reduced-motion:reduce){#lab,#cards{animation:none}}
 
 .why .textLink{width:fit-content;text-align:left;font-size:17px;white-space:normal}

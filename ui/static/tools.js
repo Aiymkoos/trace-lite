@@ -36,7 +36,7 @@
     $("bench").scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
   }
   function renderLab(){
-    machine?.pause();machine=null;
+    machine?.dispose();machine=null;
     const tabs=modes.map(([id,label,_,symbol])=>{
       const b=btn("btn",()=>{
         panel=panel===id?"":id;
@@ -83,48 +83,188 @@
     return div("duel",ids,...sides);
   }
   function timeline(){
-    const id=focusAccount, account=accounts[id];
-    const points=linkers[id].map(jumpTo).filter(Boolean).sort((a,b)=>a.start.localeCompare(b.start));
+    const id=focusAccount;
+    const cases=linkers[id].map(jumpTo).filter(Boolean).sort((a,b)=>a.start.localeCompare(b.start));
+    const frames=TimeMachine.sequence(cases);
+    const ends=cases.map(c=>frames.findLastIndex(f=>f.scene===c)+1);
     const select=field("select","Связной");
     for(const key of linked)select.append(option(key,key));
     select.value=id;select.onchange=()=>launch("machine",select.value);
-    const body=div("card timeline");
-    const stepper=btn("btn primary",()=>machine.playing?machine.pause():machine.play());
-    const slider=field("input","Дата участия");slider.type="range";slider.min=0;slider.max=points.length-1;
-    slider.oninput=()=>machine.seek(+slider.value);
-    const titleRow=div("bar",select,level(account),btn("btn",()=>inspect(id),"Счёт",icon("bank")));
-    if(flags.board)titleRow.append(pinButton("account",id));
-    const line=div("track"), story=div("episode"), number=span("ticker");
-    const tabs=points.map((c,i)=>{
-      const node=btn("event",()=>machine.seek(i),make("small","",c.date+"   /   "+c.id),
-        make("strong","",c.roles[id]),span("",c.title));
-      line.append(node);return node;
-    });
-    function update(state){
-      dateIndex=state.drawn;
-      const c=points[dateIndex], hits=c.rows.filter(r=>r.sender===id||r.receiver===id);
-      slider.value=dateIndex;slider.setAttribute("aria-valuetext",c.date+" · "+c.roles[id]);
-      number.textContent=(dateIndex+1)+" / "+points.length;
-      stepper.replaceChildren(icon(state.playing?"pause":"play"),state.playing?"Пауза":dateIndex===points.length-1?"Сначала":"Пуск");
-      tabs.forEach((tab,i)=>{tab.dataset.state=i===dateIndex?"active":i<dateIndex?"past":"future";pressed(tab,i===dateIndex);});
-      if(line.scrollWidth>line.clientWidth)line.scrollTo({left:tabs[dateIndex].offsetLeft,behavior:reduce.matches?"instant":"smooth"});
-      const events=div("flows");
-      for(const r of hits){
-        const event=btn("transfer",()=>openCase(c,c.rows.indexOf(r)),
-          make("time","",r.clock),span("",r.sender),icon("arrow"),span("",r.receiver),make("strong","",r.amount));
-        events.append(event);
-      }
-      story.replaceChildren(div("rolePrint",Engraving.rose(18,true),make("small","",id+"  /  "+c.date),
-        make("strong","",c.roles[id]),make("p","",c.reasons[id]||c.name)),
-        events,btn("btn",()=>openCase(c,c.rows.indexOf(hits[0])),c.id+" · В дело",icon("arrow")));
-      if(!reduce.matches && story.animate)story.animate([{opacity:.4,transform:"translateY(6px)"},{opacity:1,transform:"none"}],{duration:340});
+    const body=div("card timeLab");
+    const heading=div("bar",span("tmCaption","Связной"),select,level(accounts[id]));
+    const actions=div("bar",btn("btn",()=>inspect(id),"Счёт",icon("bank")));
+    if(flags.board)actions.append(pinButton("account",id));
+    if(body.requestFullscreen){
+      const full=btn("iconBtn",async()=>{
+        try{
+          if(document.fullscreenElement)await document.exitFullscreen();
+          else await body.requestFullscreen();
+        }catch{notify("Разверните окно браузера для показа.");}
+      },icon("expand"));
+      title(full,"Развернуть или свернуть граф");
+      actions.append(full);
     }
-    machine=new Playback(points.length,()=>Promise.resolve(),update,()=>notify("Выберите дату вручную."));
-    machine.delay=3250;
-    machine.position=machine.drawn=Math.min(dateIndex,points.length-1);
-    body.append(div("factLine",titleRow,span("ticker","Связной   /   Смена ролей")),line,story,
-      div("bar transportTime",stepper,slider,number));
-    update(machine);return body;
+    const timelineMap=div("tmMap",Engraving.rose(18,true));
+    const canvas=svg("svg",{class:"tmCanvas",role:"group","aria-label":"Дела со счётом "+id});
+    timelineMap.append(canvas);
+    const receipt=div("tmReceipt"),card=div("tmReadout");
+    const number=span("ticker");
+    const counter=div("tmCounter");
+    const open=btn("btn",()=>{},icon("arrow"));
+    receipt.append(counter,card,open);
+    const tabs=cases.map((c,i)=>{
+      const b=btn("tmDate",()=>clock.seek(ends[i]),
+        span("tmLabel",c.date+"  ·  "+c.id),make("strong","",c.roles[id]),span("tmKind",c.title));
+      b.style.setProperty("--chapter",String(i));
+      title(b,"Показать связи на "+c.date+" · "+c.roles[id]);
+      return b;
+    });
+    const play=btn("btn primary",()=>clock.playing?clock.pause():clock.play());
+    const slider=field("input","Ход переводов");
+    slider.type="range";slider.min=0;slider.max=frames.length;slider.step=.01;
+    slider.oninput=()=>clock.seek(Number(slider.value));
+    slider.onkeydown=e=>{
+      if(["ArrowRight","ArrowLeft"].includes(e.key)){
+        e.preventDefault();
+        clock.seek(e.key==="ArrowRight"?Math.floor(clock.position)+1:Math.ceil(clock.position)-1);
+      }
+    };
+    const restart=btn("iconBtn",()=>clock.seek(0),icon("again"));title(restart,"К началу");
+    const speed=field("select","Скорость машины времени");
+    for(const rate of [.5,1,1.5,2])speed.append(option(String(rate).replace(".",",")+"×",rate));
+    speed.value="1";speed.onchange=()=>{clock.rate=Number(speed.value);};
+    const rail=div("tmRail",slider);
+    for(const last of ends.slice(0,-1)){
+      const divider=span("tmDivision");divider.style.left=(100*last/frames.length)+"%";rail.append(divider);
+    }
+    const clock=new TimeMachine.Clock(frames.length,paint);
+    machine=clock;
+    const nodes=[],edges=[],trail=[];
+    let lastStep=-1,previousPlay=null,lastPosition=-1,layoutMode,hubRole;
+    const text=(value,x,y,cls)=>{
+      const label=svg("text",{x,y,class:cls,"text-anchor":"middle"});
+      label.textContent=value;return label;
+    };
+    function draw(narrow){
+      if(layoutMode===narrow)return;
+      layoutMode=narrow;
+      nodes.length=edges.length=trail.length=0;
+      const {width,height,points}=TimeMachine.layout(id,cases,narrow);
+      const [cx,cy]=points.get(id);
+      canvas.setAttribute("viewBox","0 0 "+width+" "+height);
+      canvas.replaceChildren();
+      const backdrop=svg("g",{class:"tmGuides","aria-hidden":"true"});
+      for(const r of [.42,.7,.94])backdrop.append(svg("ellipse",{cx,cy,rx:r*(cx-12),ry:r*(cy-14)}));
+      backdrop.append(svg("path",{d:"M0 "+cy+"H"+width+" M"+cx+" 0V"+height}));
+      canvas.append(backdrop);
+      const seen=new Map([[id,-1]]);
+      const key=r=>JSON.stringify([r.sender,r.receiver]);
+      const groups=new Map();
+      for(const f of frames){
+        if(!groups.has(key(f.row)))groups.set(key(f.row),[]);
+        groups.get(key(f.row)).push(f);
+      }
+      for(const [i,frame] of frames.entries()){
+        const {row}=frame;
+        for(const name of [row.sender,row.receiver])if(!seen.has(name))seen.set(name,i);
+        const same=groups.get(key(row));
+        const bend=same.length>1?(same.indexOf(frame)-(same.length-1)/2)*Math.min(35,150/same.length):
+          groups.has(JSON.stringify([row.receiver,row.sender]))?30:0;
+        const path=TimeMachine.path(points,id,row,bend);
+        const g=svg("g",{class:"tmEdge","data-case":frame.scene.id});
+        const line=svg("path",{d:path.d,pathLength:1,class:"tmLink"});
+        const ink=svg("path",{d:path.d,pathLength:1,class:"tmInk"});
+        const arrow=svg("path",{d:"M0 0 -12 -5 -9 0 -12 5Z",transform:path.end,class:"tmArrow"});
+        const hint=svg("title");hint.textContent=row.sender+" → "+row.receiver+" · "+row.amount;
+        g.append(hint,line,ink,arrow);canvas.append(g);
+        edges.push({g,path,ink});
+      }
+      for(const [name,[x,y]] of points){
+        const hub=name===id;
+        const g=svg("g",{class:hub?"tmPoint tmHub":"tmPoint",transform:"translate("+x+" "+y+")",
+          role:"button","aria-label":"Открыть счёт "+name,"data-account":name});
+        g.onclick=()=>{clock.pause();inspect(name);};
+        g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();g.onclick();}};
+        const hint=svg("title");hint.textContent=name;g.append(hint);
+        const label=text(name.length>11?name.slice(0,5)+"…"+name.slice(-4):name,0,hub?6:5,"tmName");
+        if(hub){
+          hubRole=text("",0,32,"tmRole");
+          g.append(svg("circle",{r:80,class:"tmDial"}),svg("circle",{r:73,class:"tmDisc"}),
+            svg("circle",{r:67,class:"tmInner"}),text("СВЯЗНОЙ",0,-23,"tmStamp"),label,hubRole);
+        }else{
+          g.append(svg("rect",{x:-56,y:-19,width:112,height:38,rx:19}),label);
+        }
+        nodes.push({g,name,first:seen.get(name)});canvas.append(g);
+      }
+      for(let i=8;i>=0;i--){
+        const dot=svg("circle",{r:i===0?6:1+4*(1-i/9),class:"tmPulse",opacity:1-i/9});
+        canvas.append(dot);trail.push({dot,i});
+      }
+      lastStep=-1;paint(clock);
+    }
+    function paint(state){
+      const p=state.position, k=Math.max(0,Math.ceil(p)-1);
+      const {row,chapter,scene,step}=frames[k];
+      const fraction=p-k,changed=k!==lastStep || (p===0)!==(lastPosition===0);
+      const done=p>=frames.length;
+      slider.value=p;
+      slider.style.setProperty("--progress",p*100/frames.length+"%");
+      if(changed || previousPlay!==state.playing || (lastPosition===frames.length)!==done){
+        play.replaceChildren(icon(state.playing?"pause":done?"again":"play"),
+          state.playing?"Пауза":done?"Сначала":p>0?"Дальше":"Пуск");
+      }
+      previousPlay=state.playing;
+      if(changed){
+        dateIndex=chapter;
+        const role=scene.roles[id];
+        const status=scene.date+" · "+row.clock+" · "+row.amount;
+        slider.setAttribute("aria-valuetext",status);
+        number.textContent=String(p===0?0:k+1).padStart(2,"0")+" / "+frames.length;
+        counter.replaceChildren(span("",scene.id+"  /  "+scene.title),span("",scene.date));
+        card.replaceChildren(make("strong","tmRoleTitle",role),make("p","tmReason",scene.reasons[id]||scene.name),
+          div("tmTransfer",span("tmLabel",row.id+"  ·  "+row.clock),make("strong","",row.amount),
+            div("tmEnds",row.sender,icon("arrow"),row.receiver)));
+        open.replaceChildren(scene.id+" · В дело",icon("arrow"));
+        open.onclick=()=>openCase(scene,step);
+        if(!reduce.matches&&lastStep!==-1&&card.animate)
+          card.animate([{opacity:.54,transform:"translateY(3px)"},{opacity:1,transform:"none"}],{duration:180});
+        hubRole.textContent=role;
+        tabs.forEach((tab,i)=>{
+          tab.dataset.state=i===chapter?"active":i<chapter?"past":"future";pressed(tab,i===chapter);
+        });
+        for(const node of nodes){
+          const shown=node.first<0 || (p>0&&node.first<=k);
+          node.g.setAttribute("visibility",shown?"visible":"hidden");
+          node.g.setAttribute("tabindex",shown?"0":"-1");
+          node.g.setAttribute("data-state",p&&[row.sender,row.receiver].includes(node.name)?"active":"past");
+        }
+        edges.forEach(({g,ink},i)=>{
+          g.setAttribute("visibility",p&&i<=k?"visible":"hidden");
+          g.setAttribute("data-state",i===k?"active":"past");
+          if(i!==k)ink.setAttribute("stroke-dasharray","0 1");
+        });
+      }
+      const t=Math.min(1,Math.max(0,(fraction-.045)/.82));
+      const travel=t*t*(3-2*t);
+      edges[k].ink.setAttribute("stroke-dasharray",(reduce.matches?1:travel)+" 1");
+      for(const {dot,i} of trail){
+        const offset=travel-i*.022;
+        const visible=!reduce.matches&&offset>0&&offset<1&&fraction<.93;
+        dot.setAttribute("visibility",visible?"visible":"hidden");
+        if(visible)dot.setAttribute("transform","translate("+edges[k].path.at(offset)+")");
+      }
+      lastStep=k;lastPosition=p;
+    }
+    body.append(div("factLine tmHeading",heading,actions),
+      div("tmScene",timelineMap,receipt),div("tmStrip",...tabs),
+      div("tmTransport",play,restart,rail,number,speed));
+    const breakpoint=matchMedia("(max-width: 680px)");
+    if(dateIndex>0)clock.position=ends[Math.min(dateIndex,cases.length-1)];
+    draw(breakpoint.matches);
+    const resize=()=>draw(breakpoint.matches);
+    breakpoint.addEventListener?.("change",resize);
+    clock.dispose=()=>{clock.pause();breakpoint.removeEventListener?.("change",resize);};
+    return body;
   }
   function isRibbon(){
     return flags.journey && !current.wallets && rows.length>1 &&

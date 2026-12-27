@@ -13,8 +13,8 @@ def asset(name):
 
 
 def bundle(data=None):
-    css = "\n".join(map(asset, ("design.css", "features.css")))
-    player = "\n".join(map(asset, ("playback.js", "trail.js", "engraving.js",
+    css = "\n".join(map(asset, ("design.css", "features.css", "time_machine.css")))
+    player = "\n".join(map(asset, ("playback.js", "time_machine.js", "trail.js", "engraving.js",
                                   "workspace.js", "bridge.js")))
     player = player.replace("// __TOOLS__", asset("tools.js"))
     html = (asset("index.html").replace("__TEAM__", config.TEAM)

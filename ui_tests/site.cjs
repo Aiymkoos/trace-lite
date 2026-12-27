@@ -13,7 +13,7 @@ test("Самодостаточный файл без внешних скрипт
   assert.equal(scripts.length,3);
   assert.doesNotMatch(html,/<script\s+src=|<link\b[^>]+href="https?:|__TRACE_/);
   for(const code of scripts.slice(1))new vm.Script(code);
-  for(const file of ["playback.js","trail.js","engraving.js","bridge.js","tools.js","features.css","design.css"])
+  for(const file of ["time_machine.js","time_machine.css","playback.js","trail.js","engraving.js","bridge.js","tools.js","features.css","design.css"])
     assert.ok(html.includes(fs.readFileSync("ui/static/"+file,"utf8").replaceAll("\r\n","\n").trim()),"Пересоберите "+file);
 });
 
@@ -58,7 +58,7 @@ class Element {
   scrollIntoView(){}
   animate(){this.animations=(this.animations||0)+1;return {cancel(){}};}
 }
-function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null}={}){
+function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null,manualTime=false}={}){
   const list=Array.from(html.split("<script")[0].matchAll(/<([a-z0-9]+)\b([^>]*)>/g),m=>{
     const n=new Element(m[1]);
     n.id=m[2].match(/\bid="([^"]+)"/)?.[1];
@@ -93,11 +93,20 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
   doc.documentElement.dataset.theme="night";
   const messages=[],parent={postMessage:msg=>messages.push(msg)};
   doc.body.classList.add=()=>{};doc.body.getBoundingClientRect=()=>({height:700});
+  const queue=new Map();
+  let ticks=0;
+  const frame=now=>{
+    const callbacks=[...queue.values()];queue.clear();
+    for(const fn of callbacks)fn(now);
+  };
   const context={parent,ResizeObserver:class{observe(){}},
     window:{parent,scrollTo(){},addEventListener:(key,fn)=>events[key]=fn},document:doc,console:{error:err=>errors.push(err)},
     getComputedStyle:()=>({getPropertyValue:()=>"#ffffff"}),matchMedia:()=>({matches:reduced}),
     setTimeout:()=>1,clearTimeout(){},
-    requestAnimationFrame:fn=>fn(),
+    requestAnimationFrame:fn=>{
+      if(!manualTime)return fn();
+      queue.set(++ticks,fn);return ticks;
+    },cancelAnimationFrame:key=>queue.delete(key),
     Plotly:{
       newPlot:async()=>{if(blocked)throw Error("Включить резервный режим");},
       addFrames:async()=>{},purge(){},animate:async(_,frame)=>paints.push(frame[0])
@@ -107,7 +116,7 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
   const render=view=>events.message({source:parent,data:{type:"streamlit:render",args:{view,key:"demo",payload:JSON.stringify(data)}}});
   if(embedded)render("data");
   if(errors.length)throw errors[0];
-  return {e:els,events,paints,messages,render,tab:i=>els.nav.children[i].click()};
+  return {e:els,events,paints,messages,render,frame,queue,tab:i=>els.nav.children[i].click()};
 }
 
 function walk(n){
@@ -194,4 +203,62 @@ test("Контраст кнопки, выбор пары и разный пор�
   assert.deepEqual(ids(),["C","E","D","A","B"]);
   tab(0);assert.deepEqual(ids(),["A","B","C","D","E"]);
   tab(1);assert.deepEqual(ids(),["C","E","D","A","B"]);
+});
+
+test("Машина времени сохраняет позицию на паузе и убирает будущие дела при перемотке",()=>{
+  const {e,frame,queue,messages}=session({manualTime:true,embedded:true});
+  e.nav.children[1].click();
+  find(e.bench,"Машина времени").click();
+  const objects=walk(e.lab);
+  const visible=cls=>objects.filter(n=>n.attributes.class?.split(" ").includes(cls)&&n.attributes.visibility==="visible");
+  const slider=objects.find(n=>n.type==="range");
+  const hub=visible("tmHub")[0],place=hub.attributes.transform;
+  assert.equal(hub.attributes["data-account"],"ACC0188");
+  assert.equal(visible("tmPoint").length,1);
+  assert.equal(visible("tmEdge").length,0);
+  const count=messages.length;
+  find(e.lab,"Пуск").click();frame(0);frame(530);
+  assert.equal(visible("tmEdge").length,1);
+  const dot=visible("tmPulse")[0],before=dot.attributes.transform;
+  find(e.lab,"Пауза").click();frame(3000);
+  assert.equal(queue.size,0);
+  assert.equal(dot.attributes.transform,before);
+  find(e.lab,"Дальше").click();frame(3010);frame(3170);
+  assert.notEqual(dot.attributes.transform,before);
+  frame(9000);assert.equal(visible("tmEdge").length,6);
+  frame(23000);assert.equal(queue.size,0);
+  assert.equal(visible("tmEdge").length,14);
+  assert.equal(visible("tmPoint").length,14);
+  assert.equal(visible("tmPulse").length,0);
+  assert.deepEqual([...new Set(visible("tmEdge").map(n=>n.attributes["data-case"]))],["D13","D11","D10"]);
+  assert.equal(visible("tmHub")[0].attributes.transform,place);
+  slider.value=5;slider.oninput();
+  assert.equal(visible("tmPoint").length,6);assert.equal(visible("tmEdge").length,5);
+  assert.equal(messages.length,count);
+  find(e.lab,"Дальше").click();frame(24500);frame(25400);
+  find(e.lab,"В дело").click();frame(25500);assert.equal(queue.size,0);
+  assert.match(e.context.textContent,/D11/);assert.match(e.counter.textContent,/Шаг 1 /);
+});
+test("Раскладка всех связных на широком и узком экране",()=>{
+  const tm=require("../ui/static/time_machine.js");
+  for(const [id,ids] of Object.entries(snapshot.linkers)){
+    const cases=ids.map(key=>snapshot.cases.find(c=>c.id===key)).sort((a,b)=>a.start.localeCompare(b.start));
+    for(const narrow of [true,false]){
+      const {points,width,height}=tm.layout(id,cases,narrow);
+      assert.deepEqual(points.get(id),[width/2,height/2]);
+      for(const [name,[x,y]] of points){
+        assert.ok(x>56&&x<width-56&&y>19&&y<height-19);
+        for(const [other,[u,v]] of points){
+          if(other!==name)assert.ok(Math.abs(x-u)>112||Math.abs(y-v)>38,id+" · "+name+" / "+other);
+        }
+      }
+      for(const {row} of tm.sequence(cases)){
+        const p=tm.path(points,id,row);
+        assert.ok(!p.d.includes("NaN"));
+        const [x,y]=p.at(0),[u,v]=p.at(1);
+        const [ax,ay]=points.get(row.sender),[bx,by]=points.get(row.receiver);
+        assert.ok((u-x)*(bx-ax)+(v-y)*(by-ay)>0);
+      }
+    }
+  }
 });
