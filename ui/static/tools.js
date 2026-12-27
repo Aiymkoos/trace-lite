@@ -63,7 +63,10 @@
         if(v===pair[1-i]){select.value=id;notify("Выберите две разные операции.");return;}
         pair[i]=v;renderLab();
       };
-      const score=div("grade",span("",t.score),make("small",""," / 100"));
+      const digits=span("",String(t.score));
+      const score=div("grade",digits,make("small",""," / 100"));
+      countUp(digits,score);
+      const amount=make("strong","",t.amount);countUp(amount);
       score.style.setProperty("--rate",t.score+"%");
       const next=c?btn("btn primary",()=>openCase(c,c.rows.findIndex(r=>r.id===t.id)),c.id+" · Открыть дело",icon("arrow"))
         :btn("btn",()=>inspect(t.receiver),"Получатель",icon("receive"));
@@ -75,7 +78,7 @@
         note(t.id,explanation.explanation),btn("btn",()=>inspectTransfer(t),"Открыть операцию")),explanation.title));
       const receipt=div("card verdict",Engraving.rose(i?16:12,true),
         div("factLine",select,level(t)),
-        div("quote",div("",make("strong","",t.amount),make("p","",t.sender+" → "+t.receiver),
+        div("quote",div("",amount,make("p","",t.sender+" → "+t.receiver),
         make("small","",t.time)),score),
         reasons,actions);
       receipt.dataset.risk=t.level;return receipt;

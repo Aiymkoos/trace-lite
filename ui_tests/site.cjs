@@ -58,7 +58,7 @@ class Element {
   scrollIntoView(){}
   animate(){this.animations=(this.animations||0)+1;return {cancel(){}};}
 }
-function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null,manualTime=false}={}){
+function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null,manualTime=false,animateEntry=false}={}){
   const list=Array.from(html.split("<script")[0].matchAll(/<([a-z0-9]+)\b([^>]*)>/g),m=>{
     const n=new Element(m[1]);
     n.id=m[2].match(/\bid="([^"]+)"/)?.[1];
@@ -112,11 +112,22 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
       addFrames:async()=>{},purge(){},animate:async(_,frame)=>paints.push(frame[0])
     }
   };
+  const arrivals=new Set();
+  let intersect;
+  if(animateEntry){
+    context.queueMicrotask=queueMicrotask;
+    context.IntersectionObserver=class{
+      constructor(fn){intersect=fn;}
+      observe(node){node.isConnected=true;arrivals.add(node);}
+      unobserve(node){arrivals.delete(node);}
+    };
+  }
+  const enter=()=>intersect([...arrivals].map(target=>({target,isIntersecting:!target.hidden})));
   vm.runInNewContext(scripts.at(-1),context);
   const render=view=>events.message({source:parent,data:{type:"streamlit:render",args:{view,key:"demo",payload:JSON.stringify(data)}}});
   if(embedded)render("data");
   if(errors.length)throw errors[0];
-  return {e:els,events,paints,messages,render,frame,queue,tab:i=>els.nav.children[i].click()};
+  return {e:els,events,paints,messages,render,frame,queue,enter,tab:i=>els.nav.children[i].click()};
 }
 
 function walk(n){
@@ -162,7 +173,9 @@ test("Доска, поиск, резервный режим, отключени�
 test("Каждое дело и кошельки",async()=>{
   const {e,tab}=session();
   for(const [i,c] of snapshot.cases.filter(c=>!c.wallets).entries()){
-    tab(1); e.cards.children[i].click();await later();
+    tab(1);
+    while(e.cards.children[i].hidden)find(e.moreCases,"Показать ещё").click();
+    e.cards.children[i].click();await later();
     assert.ok(e.context.textContent.includes(c.id));
     if(!e.wallet.hidden){e.wallet.click();assert.match(e.kind.textContent,/Вероятная связь/);}
     assert.doesNotMatch(e.time.style["--pct"],/NaN/);
@@ -261,4 +274,27 @@ test("Раскладка всех связных на широком и узко
       }
     }
   }
+});
+
+test("Кольцо и число синхронны, итоговые суммы сохранены, лента дел раскрывается",()=>{
+  const {e,enter,frame}=session({manualTime:true,animateEntry:true});
+  const rings=walk(e.lab).filter(n=>n.className==="grade");
+  assert.equal(rings.length,2);
+  enter();frame(0);frame(320);
+  const half=Number(rings[1].children[0].textContent);
+  assert.ok(half>0&&half<100);
+  assert.ok(Math.abs(parseFloat(rings[1].style["--rate"])-half)<1);
+  frame(900);
+  assert.equal(rings[0].children[0].textContent,"45");
+  assert.equal(rings[1].style["--rate"],"100%");
+  assert.ok(e.totals.textContent.includes(snapshot.total));
+  const list=snapshot.cases.filter(c=>!c.wallets);
+  assert.equal(e.cards.children.filter(n=>!n.hidden).length,6);
+  assert.equal(e.cards.children[0].animations,1);
+  assert.ok(e.cards.children.every((n,i)=>n.textContent.includes(list[i].total)));
+  find(e.moreCases,"Показать ещё").click();
+  assert.equal(e.cards.children.filter(n=>!n.hidden).length,12);
+  const calm=session({manualTime:true,animateEntry:true,reduced:true});
+  calm.enter();assert.equal(calm.e.cards.children[0].animations,undefined);
+  assert.match(calm.e.lab.textContent,/4 200 000/);
 });
