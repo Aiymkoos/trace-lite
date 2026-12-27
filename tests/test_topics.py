@@ -8,8 +8,9 @@ from pathlib import Path
 import pytest
 
 from tracelite.api import ask
-from tracelite.bonus import assistant
+from tracelite.bonus import assistant, topics
 from tracelite.bonus.assistant import ModelError
+from tracelite.bonus.report import account_transactions
 from tracelite.bonus.topics import TOPICS
 
 ROOT = Path(__file__).parents[1]
@@ -47,9 +48,13 @@ def ledger():
 
 @pytest.fixture(scope="module")
 def answers(main_analysis):
-    """Все ответы на все темы для всех 205 счетов."""
-    return {(topic, account): write(main_analysis, account)
-            for topic, (_, write) in TOPICS.items() for account in main_analysis.accounts["account"]}
+    """Все ответы на все темы для всех 205 счетов. Операции счёта ищем один раз на счёт, а не на каждую тему."""
+    names = list(main_analysis.accounts["account"])
+    found = {account: account_transactions(main_analysis, account) for account in names}
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(topics, "account_transactions", lambda analysis, account: found[account])
+        return {(topic, account): write(main_analysis, account)
+                for topic, (_, write) in TOPICS.items() for account in names}
 
 
 def by_topic(answers, topic):

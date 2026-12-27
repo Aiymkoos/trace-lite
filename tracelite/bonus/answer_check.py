@@ -18,11 +18,12 @@ ALPHABET = "а-яёәғқңөұүһі"  # русские и казахские �
 # Ищем корни, чтобы поймать все формы слова. «Вор» только целым словом: есть «договор» и «говорит».
 BLAME = re.compile(
     r"мошен|преступ|винов|блокир|блокн|замор[ао]ж|замороз|арест|украл|украд|краж|крад[её]|похи[тщ]|хищен|отмы[вт]|"
-    r"обнал|дроп|афер|жулик|соучаст|сообщни|полиц|обман|кримин|ограб|незаконн|уголовн|наказ|закры[тв]|"
+    r"обнал|дроп|афер|жулик|соучаст|сообщни|полиц|обман|кримин|ограб|законн|уголовн|наказ|закры[тв]|"
     r"\bвор(?:а|у|ом|ы|ов|ам|ами|ах)?\b|воров[аск]|ұрла|алаяқ|қылмыс|кінәл|"
     r"злоумышл|наруш\w*\s+(?:\w+\s+)?закон|\bв\s+суд\b|"
-    # Оправдывать и судить о человеке тоже нельзя: модель писала «можно доверять владельцу» и «счёт безопасен».
-    r"опасн|опасен|довер[яи]|\bверить\b|честн|\bчист(?:а|ый|ая|ое|ые)?\b|"
+    # Оправдывать и судить о человеке тоже нельзя: модель писала «можно доверять владельцу», «счёт безопасен»
+    # и «оценка 100 указывает на легитимность операции».
+    r"легитимн|опасн|опасен|довер[яи]|\bверить\b|честн|\bчист(?:а|ый|ая|ое|ые)?\b|"
     r"плох\w+\s+человек|\bспециально\b|нарочно|намеренно|умышленн",
     re.IGNORECASE)
 
@@ -86,8 +87,16 @@ SUBJECT = re.compile(r"((?:\bу|риск\w*|оценк\w*)\s+сч[её]та\b(?!
 # Слова для check_comparisons.
 LARGEST = re.compile(r"\bсам\w+\s+(?:больш|крупн)|крупнейш|наибольш", re.IGNORECASE)
 IN_CASE = re.compile(r"цепочк|круг|сери|схем|\bдел[аеоу]\b", re.IGNORECASE)
-# «Проверить первой операцию T000806» сюда не подходит: это совет, с чего начать.
-PLACE = re.compile(r"\b(перв|последн)(?:\w+\s+(шаг|звен)|\w+\s+перевод|(?:ая|яя)\s+операци)", re.IGNORECASE)
+ORDER = {"перв": "первый", "втор": "второй", "трет": "третий", "четверт": "четвёртый", "пят": "пятый", "шест": "шестой",
+         "седьм": "седьмой", "восьм": "восьмой", "девят": "девятый", "последн": "последний"}
+# Место: «второй шаг», «последней в цепочке», «первый перевод». «Последний получатель в цепочке» это о счёте, не сюда.
+# «Проверить первой операцию T000806» тоже не подходит: это совет, с чего начать.
+PLACE = re.compile(rf"\b({'|'.join(ORDER)})\w*\s+(шаг|звен|в\s+(?:эт\w+\s+)?(?:цепочк|круг|сери|схем|дел))|"
+                   r"\b(перв|последн)(?:\w+\s+перевод|(?:ая|яя)\s+операци|(?:ой|ей)\s+операцией)", re.IGNORECASE)
+# Номер назвали в прошлом предложении: «Оценка этой операции 100, и она является первым звеном цепочки».
+ABOUT_IT = re.compile(r"\bэт(?:а|ой)\s+операци|\bэт(?:от|ого)\s+перевод|"
+                      r"\b(?:она|это|(он))\W+(?:(?:является|был[аои]?|стал[аои]?|также|тоже)\W+)*$", re.IGNORECASE)
+ENDS = {"перв": c.SOURCE, "последн": c.RECEIVER}  # чья роль в начале и в конце цепочки
 ADVICE = re.compile(r"провер|нач[аи]", re.IGNORECASE)
 PAUSE = re.compile(r"\bчерез(?:\s+\d+\s+(?:минут|час|д(?:ень|ня|ней)\b)\w*)+", re.IGNORECASE)
 MOST = re.compile(r"\bбольше\s+все(?:х|го)\b", re.IGNORECASE)
@@ -110,8 +119,8 @@ class Operation:
     accounts: set  # отправитель, получатель и все счета того же дела
     reasons: str   # причины тоже относятся к операции: «чуть ниже 50 000 ₸», «вернулись на ACC0188»
     pauses: set    # сколько прошло после прошлого шага дела: «через 27 минут»
-    own_places: set  # то же самое среди всех переводов счёта, а не внутри дела
-    places: set    # {"перв"} или {"последн"}, если с операции дело началось или на ней закончилось
+    own_places: set  # {"перв"} или {"последн"}, если это первый или последний из всех переводов счёта
+    places: set    # место в деле, как в ORDER: {"втор"}, а у последнего из пяти шагов {"пят", "последн"}
     sent_on: bool  # в этом деле отправитель сначала сам получил деньги, то есть переслал их дальше
     line: str      # готовая строка для экрана: что было на самом деле
 
@@ -156,9 +165,12 @@ def check_answer(text, facts):
         problems.append("в фактах нет: " + ", ".join(extra))
     mentioned = find_names(simple, facts.risks)
     before = []  # о чём говорили в прошлых предложениях: «Операция T000744 крупная. Её оценка 100»
+    ids = []     # какие операции называли последними
     for sentence in re.split(r"(?<=[.!?])\s+|\n+", simple):
         before = find_names(sentence, facts.risks) or before
+        ids = find_names(sentence, facts.operations) or ids
         problems += check_risk(sentence, before, facts, mentioned) + check_meaning(sentence, facts)
+        problems += check_place(sentence.replace("ё", "е"), ids, facts)
     return list(dict.fromkeys(problems))
 
 
@@ -383,17 +395,25 @@ def check_comparisons(marked, ids, facts):
     if named and "дальше" in marked and not any(
             t.sent_on for t in facts.operations.values() if t in named or t.sender == me):
         problems.append(f"{', '.join(ids)}: это не те же деньги, дальше их не отправляли")
-    # «T000744 это первый перевод в цепочке», хотя он второй. Без слова «цепочка» считаем среди всех переводов счёта.
-    for word, step in PLACE.findall(marked):
-        in_case = step or IN_CASE.search(marked)
-        if named and (in_case or not ADVICE.search(marked)) and not any(
-                word.lower() in (t.places if in_case else t.own_places) for t in named):
-            problems.append(f"{', '.join(ids)}: это не {'первый' if word.lower() == 'перв' else 'последний'} "
-                            f"{'шаг дела' if in_case else 'перевод счёта'}")
     # «T000806 это входящий перевод, 97% полученного»: проценты в фактах только про деньги, отправленные дальше.
     came = GOT.search(marked) or named and all(t.receiver == me for t in named)
     if "%" in marked and (GOT_SHARE.search(marked) or came and not SENT_ON.search(marked)):
         problems.append("не пиши про проценты: это доля денег, которые ушли дальше, а не пришли")
+    return problems
+
+
+def check_place(sentence, ids, facts):
+    """«T000744 это первый перевод в цепочке», хотя он второй. Без слова «цепочка» считаем все переводы счёта."""
+    problems, here = [], find_names(sentence, facts.operations)
+    for match in PLACE.finditer(sentence):
+        word, in_case = (match[1] or match[3]).lower(), match[2] or IN_CASE.search(sentence)
+        places = set().union(*(facts.operations[i].places if in_case else facts.operations[i].own_places for i in ids))
+        if not here:  # номера в предложении нет: проверяем, только если речь о той же операции
+            about = in_case and ABOUT_IT.search(sentence[:match.start()])
+            if not about or about[1] and ENDS.get(word) in facts.roles[facts.account]:  # «он» может быть и счётом
+                continue
+        if ids and (in_case or not ADVICE.search(sentence)) and word not in places:
+            problems.append(f"{', '.join(ids)}: это не {ORDER[word]} {'шаг дела' if in_case else 'перевод счёта'}")
     return problems
 
 

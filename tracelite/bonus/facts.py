@@ -8,7 +8,7 @@ import re
 from .. import config as c
 from ..rules import is_night
 from ..words import clock, count, day, minutes, money, transfers
-from .answer_check import Facts, Operation, find_names
+from .answer_check import ORDER, Facts, Operation, find_names
 from .report import account_transactions, find_account
 
 
@@ -167,12 +167,18 @@ def read_operation(analysis, t, ends=("", "")):
         reasons=in_full("; ".join(t.reasons)),
         pauses={pause for i in t.case_ids for step, pause in zip(analysis.case(i)["steps"], pauses(analysis.case(i)))
                 if step["tx_id"] == t.transaction_id},
-        places={word for i in t.case_ids for word, step in (("перв", 0), ("последн", -1))
-                if analysis.case(i)["steps"][step]["tx_id"] == t.transaction_id},
+        places=set().union(*(step_places(analysis.case(i)["steps"], t.transaction_id) for i in t.case_ids)),
         sent_on=any(step["receiver"] == t.sender_account and step["time"] <= when
                     for i in t.case_ids for step in analysis.case(i)["steps"]),
         own_places={word for word, name in zip(("перв", "последн"), ends) if name == t.transaction_id},
         line=operation_line(t))
+
+
+def step_places(steps, name):
+    """Место операции в деле: {"втор"} для второго шага, {"пят", "последн"} для пятого из пяти."""
+    place = [step["tx_id"] for step in steps].index(name)
+    words = [*ORDER][:-1][place:place + 1]  # дальше девятого шага словами не считаем
+    return {*words, "последн"} if place == len(steps) - 1 else set(words)
 
 
 def operation_line(t):
