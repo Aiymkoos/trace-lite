@@ -277,32 +277,57 @@
     return flags.journey && !scene.wallets && chain.length>1 &&
       chain.every((r,i)=>!i||chain[i-1].receiver===r.sender) && chain.at(-1).receiver!==chain[0].sender;
   }
-  function drawRibbon(active){
-    // Масштаб одинаков по всей длине. Без предположений о причине изменения суммы.
+  // Геометрия зависит только от маршрута. При смене шага сохраняем
+  // масштаб, положение полотна и клавиатурный фокус на выбранной сумме.
+  let ribbon;
+  function buildRibbon(){
     const band=svg("svg",{viewBox:"0 0 1000 200",preserveAspectRatio:"none","aria-hidden":"true"});
-    const max=Math.max(...current.values), n=rows.length, width=1000/(n-1);
-    const h=i=>90*rows[i].value/max;
+    const max=Math.max(1,...current.values), n=rows.length, width=1000/(n-1);
+    const h=i=>90*current.values[i]/max;
     const area=div("ribbonArea",band),strip=div("ribbonSheet",area);
-    strip.style.minWidth=n*125+"px";
+    // Крайние подписи должны полностью умещаться на полотне.
+    const longest=Math.max(...rows.map(r=>r.amount.length));
+    const pitch=Math.max(158,Math.ceil(longest*13+28));
+    strip.style.setProperty("--pitch",pitch+"px");
+    strip.style.minWidth=n*pitch+"px";
+    const sections=[];
     for(let i=0;i<n-1;i++){
       const x=i*width,u=x+width,m=(x+u)/2;
       const path="M"+x+" "+(100-h(i))+" C"+m+" "+(100-h(i))+" "+m+" "+(100-h(i+1))+" "+u+" "+(100-h(i+1))+
         " V"+(100+h(i+1))+" C"+m+" "+(100+h(i+1))+" "+m+" "+(100+h(i))+" "+x+" "+(100+h(i))+"Z";
-      band.append(svg("path",{d:path,fill:i<active?"var(--past)":"var(--ghost)",opacity:i<active ? .5:.15}));
+      const section=svg("g",{class:"weave"});
+      section.append(svg("path",{d:path,fill:"currentColor",opacity:.42}));
       for(let j=-8;j<=8;j++){
         const a=100+j*h(i)/8,b=100+j*h(i+1)/8;
-        band.append(svg("path",{d:"M"+x+" "+a+" C"+m+" "+a+" "+m+" "+b+" "+u+" "+b,
-          stroke:i<active?"var(--past)":"var(--ghost)",fill:"none","stroke-width":j%8 ? .9 : 2,opacity:i<active ? .84:.5}));
+        const d="M"+x+" "+a+" C"+m+" "+a+" "+m+" "+b+" "+u+" "+b;
+        section.append(svg("path",{d,stroke:"currentColor",fill:"none","stroke-width":j%8 ? .9 : 2}));
+        if(j%4===0)section.append(svg("path",{class:"thread",d,pathLength:1,fill:"none","stroke-width":2.5}));
       }
+      sections.push(section);band.append(section);
     }
-    rows.forEach((r,i)=>{
+    const stops=rows.map((r,i)=>{
       const b=btn("cross",()=>playback.seek(i),span("",r.clock),make("strong","",r.amount),make("small","",r.sender+" → "+r.receiver));
-      b.style.left=100*i/(n-1)+"%";b.dataset.state=i===active?"active":i<active?"past":"future";pressed(b,i===active);
-      area.append(b);
+      title(b,"Шаг "+(i+1)+" · "+r.time+" · "+r.sender+" → "+r.receiver+" · "+r.amount);
+      b.style.left=100*i/(n-1)+"%";
+      area.append(b);return b;
     });
     put("stream",strip);
+    return {scene:current,strip,sections,stops};
+  }
+  function drawRibbon(active){
+    if(!ribbon || ribbon.scene!==current)ribbon=buildRibbon();
+    const {strip,sections,stops}=ribbon;
+    sections.forEach((section,i)=>section.setAttribute("data-state",
+      i===active-1?"active":i<active?"past":"future"));
+    stops.forEach((b,i)=>{
+      b.dataset.state=i===active?"active":i<active?"past":"future";pressed(b,i===active);
+      if(i===active)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");
+    });
     const target=$("stream");
-    if(target.scrollTo)target.scrollTo({left:(strip.scrollWidth-target.clientWidth)*active/(n-1),behavior:reduce.matches?"instant":"smooth"});
+    if(target.scrollTo && strip.scrollWidth>target.clientWidth){
+      const left=stops[active].offsetLeft+(stops[active].offsetParent?.offsetLeft||0)-target.clientWidth/2;
+      target.scrollTo({left,behavior:reduce.matches?"instant":"smooth"});
+    }
   }
   function caseActions(){
     $("pinCase").hidden=!flags.board;

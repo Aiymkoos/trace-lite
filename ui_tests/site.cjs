@@ -80,7 +80,7 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
   els.transfers=new Element("script");els.transfers.textContent=JSON.stringify(embedded?null:data);
   els.nav.children=list.filter(n=>n.dataset.screen);
   els.speed.value="1";
-  const events={},errors=[],paints=[];
+  const events={},errors=[],paints=[],plots=[],purges=[];
   const doc={
     documentElement:new Element("html"),body:new Element("body"),
     getElementById:id=>els[id],
@@ -109,8 +109,8 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
       queue.set(++ticks,fn);return ticks;
     },cancelAnimationFrame:key=>queue.delete(key),
     Plotly:{
-      newPlot:async()=>{if(blocked)throw Error("Включить резервный режим");},
-      addFrames:async()=>{},purge(){},animate:async(_,frame)=>paints.push(frame[0])
+      newPlot:async(plot,data)=>{if(blocked)throw Error("Включить резервный режим");plot.data=data;plots.push(plot);},
+      addFrames:async()=>{},purge(plot){purges.push(plot);},animate:async(_,frame)=>paints.push(frame[0])
     }
   };
   const arrivals=new Set();
@@ -128,7 +128,7 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
   const render=view=>events.message({source:parent,data:{type:"streamlit:render",args:{view,key:"demo",payload:JSON.stringify(data),...boot}}});
   if(embedded)render("data");
   if(errors.length)throw errors[0];
-  return {e:els,events,paints,messages,render,frame,queue,enter,tab:i=>els.nav.children[i].click()};
+  return {e:els,events,paints,plots,purges,messages,render,frame,queue,enter,tab:i=>els.nav.children[i].click()};
 }
 
 function walk(n){
@@ -143,7 +143,7 @@ test("Решения, сравнение, машина времени, шаги,
   await later();
   assert.match(e.lab.textContent,/4 200 000/);
   assert.match(e.lab.textContent,/476 000/);
-  find(e.lab,"Открыть дело").click();
+  find(e.lab,"Открыть дело").click();await later();
   assert.match(e.context.textContent,/D05/);
   assert.equal(e.sequence.children.length,5);
   e.play.click();assert.equal(e.play.textContent,"Пауза");e.play.click();
@@ -369,4 +369,49 @@ test("Фильтры и заметка переживают демонстрац
   assert.equal(e.query.value,"ACC0188");
   assert.match(e.lab.textContent,/Сверить платёж/);
   assert.match(e.ledger.textContent,/ACC0188/);
+});
+
+test("Лента сохраняет кнопки и масштаб при перемотке в обе стороны",async()=>{
+  const {e,tab}=session();
+  tab(2);e.ribbonMode.click();await later();
+  const strip=e.stream.children[0],area=strip.children[0];
+  const [band,...buttons]=area.children;
+  assert.equal(band.children.length,4);
+  assert.equal(buttons.length,5);
+  assert.ok(parseFloat(strip.style.minWidth)>=5*148);
+  for(const step of [1,3,4,0,2]){
+    buttons[step].click();await later();
+    assert.equal(e.stream.children[0],strip);
+    assert.equal(area.children[step+1],buttons[step]);
+    assert.equal(buttons[step].attributes["aria-current"],"step");
+    assert.equal(buttons.filter(b=>b.attributes["aria-current"]).length,1);
+    assert.equal(band.children.filter(g=>g.attributes["data-state"]!=="future").length,step);
+    assert.match(e.counter.textContent,new RegExp("Шаг "+(step+1)+" из 5"));
+  }
+});
+test("Скрытый граф не запускается, старые слои освобождаются после смены темы и дела",async()=>{
+  const {e,tab,plots,purges}=session();
+  await later();assert.equal(plots.length,0);
+  tab(2);e.theme.click();e.theme.click();
+  await later();assert.equal(plots.length,3);
+  assert.deepEqual(purges,plots.slice(0,2));
+  e.next.click();e.theme.click();
+  await later();assert.deepEqual(purges,plots.slice(0,3));
+  assert.match(e.counter.textContent,/Шаг 2 из 5/);
+  tab(1);e.cards.children[0].click();await later();
+  assert.equal(purges.length,plots.length-1);
+  assert.equal(new Set(purges).size,purges.length);
+  const alt=session({blocked:true});
+  alt.tab(2);await later();
+  assert.match(alt.e.toast.textContent,/резервная/);
+  alt.e.next.click();await later();assert.match(alt.e.counter.textContent,/Шаг 2/);
+});
+test("Клавиши показа работают после выбора скорости и не мешают вводу текста",()=>{
+  const {e,events}=session({show:true});
+  const key=(code,target)=>events.keydown({code,target,preventDefault(){}});
+  key("Digit4",walk(e.lab).find(n=>n.readOnly));
+  assert.equal(e.case.hidden,false);
+  key("Digit5",e.speed);assert.equal(e.stream.hidden,false);
+  key("Escape",e.speed);assert.equal(e.cueNav.hidden,true);
+  key("KeyP",e.query);assert.equal(e.cueNav.hidden,true);
 });

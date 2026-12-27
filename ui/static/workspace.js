@@ -188,6 +188,13 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     host.append(guide,plot,over,tracer);
     $("routes").replaceChildren(host);
     let native=false, disposed=false, ready=false, shown=index, painting=false;
+    // При смене дела Plotly может ещё добавлять кадры в старый слой.
+    let mounting=true, purged=false;
+    function release(){
+      if(!disposed || mounting || painting || purged)return;
+      purged=true;
+      if(typeof Plotly!=="undefined"&&plot.data)Plotly.purge(plot);
+    }
     const view = () => {
       paths.forEach(({hint,line,head,sheath},i)=>{
         const active=i===shown, wallet=layout.edges[i].wallet;
@@ -221,7 +228,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
         }while(!disposed && target!==shown);
         if(!disposed){native=true;view();}
       }catch{fallback();}
-      finally{painting=false;}
+      finally{painting=false;release();}
     }
     async function mount() {
       view();
@@ -234,11 +241,12 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
         ready=true;
         if(index===shown){native=true;view();}else await paint(shown);
       }catch{fallback();}
+      finally{mounting=false;release();}
     }
     mount();
     return {paint,layout,tracer,dispose(){
       disposed=true;
-      if(ready && !painting) Plotly.purge(plot);
+      release();
       host.remove();
     }};
   }
@@ -368,14 +376,16 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     put("marked",icon("flag"),"Отмечено · "+marks.size);
     pressed($("marked"),markOnly);
   }
-  function openCase(item,step=0){
+  function openCase(item,step=0,prepareOnly=false){
     if($("detail").open)$("detail").close();
     playback?.pause();
+    stopMotion();chart?.dispose();chart=null;
     current=item;rows=preview(current);
-    $("stage").style.minHeight="";
-    screen="case";changeScreen(screen,step);
-    caseActions();
+    step=Math.max(0,Math.min(rows.length-1,step));
     drawn=-1;wasPlaying=false;
+    $("stage").style.minHeight="";
+    if(!prepareOnly)changeScreen("case",step);
+    caseActions();
     put("headline",item.title);
     put("focusTitle",item.id+" · "+item.title);
     put("risk",...riskTag(item).childNodes);
@@ -417,11 +427,23 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     });
     put("ticks",...ticks);
     $("time").max=rows.length-1;
-    playback=new Playback(rows.length,i=>chart?.paint(i),updatePlayer,()=>notify("Выберите шаг на шкале."));
+    // При повороте экрана незавершённый кадр переносим на новую раскладку.
+    const player=new Playback(rows.length,async i=>{
+      let target;
+      do{
+        if(player!==playback)return;
+        target=chart;
+        await target?.paint(i);
+      }while(chart && target!==chart);
+    },updatePlayer,()=>notify("Выберите шаг на шкале."));
+    playback=player;
     playback.drawn=playback.position=step;
     playback.speed(Number($("speed").value));
-    updatePlayer(playback);resize(true);
-    if(step>0)beam(step,playback.delay);
+    updatePlayer(playback);
+    if(!prepareOnly){
+      resize(true);
+      if(step>0)beam(step,playback.delay);
+    }
   }
   // Остальные экраны используют те же записи. В HTML нет детекции и расчёта риска.
   function changeScreen(next,selectedStep=playback?.drawn){
@@ -752,7 +774,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   function focusMode(value){
     document.body.classList.toggle("focus",value);
     put("expand",icon(value?"shrink":"expand"));
-    title($("expand"),value?"Выйти из показа (Esc)":"Режим показа (F)");
+    title($("expand"),value?"Свернуть граф (Esc)":"Развернуть граф (F)");
     window.scrollTo(0,0);resize(true);
   }
   function togglePlayback(){playback.playing?playback.pause():playback.play();}
@@ -789,8 +811,11 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   document.addEventListener("visibilitychange",()=>{if(document.hidden){machine?.pause();playback?.pause();stopMotion();}});
   document.addEventListener("keydown",e=>{
     if($("detail").open || e.metaKey || e.ctrlKey || e.altKey || e.target.isContentEditable)return;
-    if(["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName) && !["range","button"].includes(e.target.type))return;
+    const select=e.target.tagName==="SELECT";
+    if(["INPUT","TEXTAREA"].includes(e.target.tagName) && !e.target.readOnly && !["range","button"].includes(e.target.type))return;
+    if(select && !(presentation?.active && /^(?:Escape|KeyP|Digit[1-9]|Numpad[1-9])$/.test(e.code)))return;
     if(presentation?.key(e)){e.preventDefault();return;}
+    if(select)return;
     if(!presentation?.active&&flags.finder&&(e.key==="/"||e.code==="Slash")&&!e.repeat){
       e.preventDefault();lookup();return;
     }
@@ -842,7 +867,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   renderQuality();
   if(current){
     const first=resume?Math.max(0,rows.findIndex(r=>r.id===boot.txId)):0;
-    openCase(current,first);
+    openCase(current,first,true);
   }
   changeScreen(boot.view||"risks");
   syncing=false;

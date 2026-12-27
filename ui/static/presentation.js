@@ -111,7 +111,7 @@
       panel=saved.panel;focusAccount=saved.focusAccount;dateIndex=saved.dateIndex;
       pair.splice(0,pair.length,...saved.pair);
       $("speed").value=saved.rate;
-      if(saved.current){openCase(saved.current,saved.step);changeMode(saved.mode,false);}
+      if(saved.current){openCase(saved.current,saved.step,saved.screen!=="case");changeMode(saved.mode,false);}
       changeScreen(saved.screen);
       if(saved.screen==="risks"&&saved.panel==="machine"&&saved.moment!=null)machine?.seek(saved.moment);
       if(saved.page&&["risks","data"].includes(saved.screen)){page=saved.page;renderLedger();}
