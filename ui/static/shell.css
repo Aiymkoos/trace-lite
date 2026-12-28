@@ -43,8 +43,10 @@ header[data-testid=stHeader]{height:1.75rem;background:transparent}
 .st-key-traceImport button[kind=primary]{color:#1c2118;font-weight:650}
 @media(max-width:800px){
   .traceBrand span{margin:0;font-size:14px}
-  .st-key-traceNav label[data-baseweb=radio]{flex:1;padding:13px 4px!important}
-  .st-key-traceNav label[data-baseweb=radio] p{font-size:clamp(13px,3.3vw,17px)}
+  .st-key-traceNav [data-testid=stElementContainer],.st-key-traceNav [data-testid=stRadio]{width:100%!important}
+  .st-key-traceNav [role=radiogroup]{width:100%;flex-wrap:nowrap}
+  .st-key-traceNav label[data-baseweb=radio]{flex:1 1 auto;padding:13px 4px!important}
+  .st-key-traceNav label[data-baseweb=radio] p{font-size:clamp(14px,3.9vw,17px);white-space:nowrap}
   .traceIntro{max-width:100%}.traceIntro h1{font-size:clamp(45px,8.2vw,66px)}.traceIntro p{font-size:17px}
   .traceSeal{opacity:.16;width:115%;right:-66%;z-index:-1}
   .st-key-traceLanding{padding:38px 22px}.st-key-traceLanding button[kind=primary]{padding:12px 22px}
