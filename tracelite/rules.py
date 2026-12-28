@@ -342,8 +342,9 @@ def make_collector(book, account, crowd):
 def big_withdrawals(book, account, crowd, total):
     start = crowd[c.COLLECT_MIN_SENDERS - 1].time  # вывод бывает и до последнего взноса
     end = crowd[-1].time + timedelta(hours=c.COLLECT_OUT_HOURS)
+    # Покупка в магазине не вывод: люди скинулись на подарок, и его купили.
     return [t for t in after(book.sent.get(account, []), start, end)
-            if t.amount >= c.COLLECT_OUT_PART * total]
+            if t.amount >= c.COLLECT_OUT_PART * total and t.receiver not in book.shops]
 
 
 # ---------- Под порог ----------

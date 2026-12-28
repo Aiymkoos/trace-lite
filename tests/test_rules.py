@@ -208,6 +208,24 @@ def test_piece_of_a_gift_is_not_a_collector():
     assert kinds(run(gift + usual)) == []
 
 
+def test_gift_bought_in_a_shop_is_not_a_withdrawal():
+    """Люди скинулись на подарок, и его сразу купили. Те же деньги не в магазин это уже вывод."""
+    gift = [tx(f"G{i}", f"12 1{i}:00", f"ДРУГ{i}", "СБОР", 5_000) for i in range(9)]
+    bought = run(shop_history() + gift + [tx("OUT", "12 20:00", "СБОР", "МАГАЗИН0", 45_000)])
+    assert kinds(bought) == [] and scores(bought)["G0"] < 40
+    assert kinds(run(shop_history() + gift + [tx("OUT", "12 20:00", "СБОР", "ДАЛЬШЕ", 45_000)])) == ["Сборщик"]
+
+
+def test_gift_in_the_real_file_bought_in_a_shop(main_df, main_analysis):
+    """Тот же случай на файле организаторов: 13 человек скинулись ACC0058, он купил подарок в магазине ACC0109."""
+    assert "ACC0109" in main_analysis.shops
+    extra = main_df.iloc[[0]].assign(transaction_id="GIFT", timestamp=pd.Timestamp("2026-11-18 12:30"),
+                                     sender_account="ACC0058", receiver_account="ACC0109", amount=62_000)
+    result = analyse(pd.concat([main_df, extra], ignore_index=True))
+    assert kinds(result) == kinds(main_analysis)
+    assert sum(result.tx["risk_score"] >= 70) == sum(main_analysis.tx["risk_score"] >= 70) == 102
+
+
 # ---------- Под порог ----------
 
 def split(count=3, amount=49_000, step_hours=2):

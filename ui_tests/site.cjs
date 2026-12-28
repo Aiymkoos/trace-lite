@@ -228,6 +228,8 @@ test("Машина времени сохраняет позицию на пау�
   const slider=objects.find(n=>n.type==="range");
   const hub=visible("tmHub")[0],place=hub.attributes.transform;
   assert.equal(hub.attributes["data-account"],"ACC0188");
+  // На старте виден перевод самого счёта, а не чужой перевод из того же дела.
+  assert.match(objects.find(n=>n.className==="tmEnds").textContent,/ACC0188/);
   assert.equal(visible("tmPoint").length,1);
   assert.equal(visible("tmEdge").length,0);
   const count=messages.length;

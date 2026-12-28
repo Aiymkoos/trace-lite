@@ -210,7 +210,11 @@
     }
     function paint(state){
       const p=state.position, k=Math.max(0,Math.ceil(p)-1);
-      const {row,chapter,scene,step}=frames[k];
+      const {chapter,scene}=frames[k];
+      // На старте показываем перевод самого счёта, а не первый перевод дела: он бывает чужим.
+      const own=scene.rows.findIndex(r=>r.sender===id||r.receiver===id);
+      const step=p===0&&own>=0?own:frames[k].step,row=scene.rows[step];
+      const mine=row.sender===id||row.receiver===id;
       const fraction=p-k,changed=k!==lastStep || (p===0)!==(lastPosition===0);
       const done=p>=frames.length;
       slider.value=p;
@@ -228,7 +232,7 @@
         number.textContent=String(p===0?0:k+1).padStart(2,"0")+" / "+frames.length;
         counter.replaceChildren(span("",scene.id+"  /  "+scene.title),span("",scene.date));
         card.replaceChildren(make("strong","tmRoleTitle",role),make("p","tmReason",scene.reasons[id]||scene.name),
-          div("tmTransfer",span("tmLabel",row.id+"  ·  "+row.clock),make("strong","",row.amount),
+          div("tmTransfer",span("tmLabel",(mine?"":"Другой перевод этого дела  ·  ")+row.id+"  ·  "+row.clock),make("strong","",row.amount),
             div("tmEnds",row.sender,icon("arrow"),row.receiver)));
         open.replaceChildren(scene.id+" · В дело",icon("arrow"));
         open.onclick=()=>openCase(scene,step);
