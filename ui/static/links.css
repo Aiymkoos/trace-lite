@@ -79,3 +79,8 @@ details.more summary{cursor:pointer;padding:9px 16px;border:1px solid var(--bord
 details.more summary::-webkit-details-marker{display:none}details.more summary:after{content:" +"}details.more[open] summary:after{content:" −"}
 details.more[open]{flex-basis:100%}details.more .bar{margin-top:12px}
 @media(max-width:740px){#tour{flex-wrap:wrap}#tour .bar{width:100%}#tour .bar .btn{flex:1}}
+/* Таблица ошибок на телефоне: тип и номер в строку, причина под ними. */
+@media(max-width:740px){#results thead{display:none}#results table,#results tbody{display:block}
+#results tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+#results td{display:block;padding:0;border:0;white-space:normal}#results td:first-child{color:var(--accent)}
+#results td:last-child{flex:1 1 100%;overflow-wrap:anywhere}}

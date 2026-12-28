@@ -89,7 +89,7 @@ def quality_data(report):
     def records(df):
         return [dict(id=r.transaction_id, explanation=" · ".join([
             stamp(r.timestamp), f"{r.sender_account} → {r.receiver_account}",
-            money(r.amount), str(r.risk_score), *r.reasons])) for r in df.itertuples()]
+            money(r.amount), f"оценка {r.risk_score}", *r.reasons])) for r in df.itertuples()]
     return dict(found=report.found, total=report.marked, false_alarms=len(report.false_alarms),
                 recall=report.recall, precision=report.precision, missed=records(report.missed),
                 false_alarm_items=records(report.false_alarms),
