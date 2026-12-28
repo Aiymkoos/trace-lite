@@ -13,7 +13,7 @@ test("Самодостаточный файл без внешних скрипт
   assert.equal(scripts.length,3);
   assert.doesNotMatch(html,/<script\s+src=|<link\b[^>]+href="https?:|__TRACE_/);
   for(const code of scripts.slice(1))new vm.Script(code);
-  for(const file of ["finder.js","finder.css","presentation.js","presentation.css","time_machine.js","time_machine.css","playback.js","trail.js","engraving.js","bridge.js","tools.js","features.css","design.css","neon.css"])
+  for(const file of ["finder.js","finder.css","presentation.js","presentation.css","time_machine.js","time_machine.css","playback.js","trail.js","engraving.js","bridge.js","tools.js","features.css","design.css","neon.css","cyber.css"])
     assert.ok(html.includes(fs.readFileSync("ui/static/"+file,"utf8").replaceAll("\r\n","\n").trim()),"Пересоберите "+file);
 });
 

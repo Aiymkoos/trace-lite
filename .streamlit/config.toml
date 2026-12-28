@@ -1,6 +1,8 @@
 # Без этой строки чистый Streamlit при первом запуске спрашивает Email и ждёт Enter.
+# enableStaticServing отдаёт шрифты из папки static, чтобы сайт работал без интернета.
 [server]
 showEmailPrompt = false
+enableStaticServing = true
 
 # Статистику о запусках никуда не отправляем.
 [browser]
@@ -9,7 +11,12 @@ gatherUsageStats = false
 
 [theme]
 base = "dark"
-backgroundColor = "#0c1313"
-secondaryBackgroundColor = "#132522"
+backgroundColor = "#0a1016"
+secondaryBackgroundColor = "#101b23"
 primaryColor = "#ffb02e"
-textColor = "#faf6e8"
+textColor = "#e9f2f5"
+borderColor = "#25424d"
+baseRadius = "4px"
+font = "Onest, 'Segoe UI', sans-serif"
+headingFont = "Tektur, 'Segoe UI', sans-serif"
+codeFont = "'IBM Plex Mono', Consolas, monospace"

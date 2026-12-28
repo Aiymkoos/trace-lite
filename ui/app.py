@@ -83,7 +83,7 @@ def upload():
 def run():
     st.set_page_config("TRACE Lite · " + config.TEAM, page_icon="↗", layout="wide")
     state = st.session_state
-    st.html("<style>" + render.asset("shell.css") + render.asset("neon.css") + "</style>" + """
+    st.html("<style>" + render.fonts(inline=False) + render.asset("shell.css") + render.asset("neon.css") + "</style>" + """
         <div class="traceBrand"><b>TRACE Lite</b><small>404 syndicate</small>
         <span>Оценка — подсказка. Решение принимает человек.</span></div>""")
     if "pending" in state:

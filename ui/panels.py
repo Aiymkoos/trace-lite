@@ -17,9 +17,9 @@ SOURCE = "источник"
 GROUPS = {
     "низкий": ("Низкий риск", "#7fa9b8", "circle", 12),
     "средний": ("Средний риск или источник", "#ffd166", "diamond", 18),
-    "высокий": ("Высокий риск", "#ff4766", "circle", 20),
+    "высокий": ("Высокий риск", "#ff6b84", "circle", 20),
 }
-CALM, RISKY = "rgba(127,169,184,.38)", "#ff4766"
+CALM, RISKY = "rgba(127,169,184,.38)", "#ff6b84"
 
 
 def risk_group(node):
@@ -103,9 +103,9 @@ def neighbour_figure(network, account):
             x=[n["x"] for n in nodes], y=[n["y"] for n in nodes], mode="markers+text", name=name,
             text=[escape(n["id"]) if n["id"] in places else "" for n in nodes],
             textposition=[places.get(n["id"], n["label_at"]) for n in nodes],
-            textfont=dict(size=[15 if c else 12 for c in chosen], color="#faf6e8"),
+            textfont=dict(size=[15 if c else 12 for c in chosen], color="#e9f2f5"),
             marker=dict(color=color, symbol=symbol, opacity=1, size=[size + 10 if c else size for c in chosen],
-                        line=dict(color=["#ffffff" if c else "#0c1313" for c in chosen],
+                        line=dict(color=["#ffffff" if c else "#0a1016" for c in chosen],
                                   width=[3 if c else 1 for c in chosen])),
             hovertext=[f'{escape(n["id"])}<br>оценка {n["score"]}, {n["level"]} риск<br>{escape(n["role"])}'
                        for n in nodes],

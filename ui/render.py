@@ -1,27 +1,39 @@
 """Одни и те же исходники для Streamlit и автономного показа."""
 import argparse
+import base64
+import re
 from pathlib import Path
 
 from plotly.offline import get_plotlyjs
 from ui import backend, config
 
 STATIC = Path(__file__).with_name("static")
+FONTS = Path(__file__).resolve().parents[1] / "static"
 
 
 def asset(name):
     return (STATIC / name).read_text(encoding="utf-8")
 
 
+def fonts(inline=True):
+    """Шрифты из static/fonts. В автономный файл вшиваем их целиком, Streamlit отдаёт их сам по адресу app/static."""
+    css = asset("fonts.css")
+    if not inline:
+        return css.replace("url(fonts/", "url(app/static/fonts/")
+    return re.sub(r"url\((fonts/[^)]+)\)", lambda m: "url(data:font/woff2;base64,"
+                  + base64.b64encode((FONTS / m[1]).read_bytes()).decode() + ")", css)
+
+
 def bundle(data=None, *, show=False):
     css = "\n".join(map(asset, ("design.css", "features.css", "time_machine.css", "presentation.css", "finder.css",
-                                "neon.css")))
+                                "neon.css", "cyber.css")))
     player = "\n".join(map(asset, ("playback.js", "time_machine.js", "trail.js", "engraving.js",
                                   "workspace.js", "bridge.js")))
     player = player.replace("// __TOOLS__", asset("tools.js"))
     player = player.replace("// __PRESENTATION__", asset("presentation.js"))
     player = player.replace("// __FINDER__", asset("finder.js"))
     html = (asset("index.html").replace("__TEAM__", config.TEAM)
-            .replace("__TRACE_STYLE__", css).replace("__TRACE_PLAYER__", player)
+            .replace("__TRACE_STYLE__", fonts() + css).replace("__TRACE_PLAYER__", player)
             .replace("__TRACE_LIBRARY__", get_plotlyjs().replace("</script", "<\\/script")))
     if show and data is not None:
         html = html.replace("<body>", '<body data-start="show">')

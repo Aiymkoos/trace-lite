@@ -77,7 +77,7 @@
       const reasons=div("why",...t.reasons.map(reason=>make("p","",reason)));
       if(explanation)reasons.prepend(btn("textLink",()=>modal(explanation.title,
         note(t.id,explanation.explanation),btn("btn",()=>inspectTransfer(t),"Открыть операцию")),explanation.title));
-      const receipt=div("card verdict",Engraving.rose(i?16:12,true),
+      const receipt=div("card verdict",Engraving.radar(true),
         div("factLine",select,level(t)),
         div("quote",div("",amount,make("p","",t.sender+" → "+t.receiver),
         make("small","",t.time)),score),
@@ -109,7 +109,7 @@
       title(full,"Развернуть или свернуть граф");
       actions.append(full);
     }
-    const timelineMap=div("tmMap",Engraving.rose(18,true));
+    const timelineMap=div("tmMap",Engraving.radar(true));
     const canvas=svg("svg",{class:"tmCanvas",role:"group","aria-label":"Дела со счётом "+id});
     timelineMap.append(canvas);
     const receipt=div("tmReceipt"),card=div("tmReadout");

@@ -10,7 +10,7 @@
  --pad:clamp(24px,2vw,38px);--gutter:clamp(28px,4.3vw,96px);--round:12px;
  --min-h:clamp(580px,calc(100svh - 282px),875px);
  --font:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Arial,sans-serif;
- --book:Georgia,"Times New Roman",serif;
+ --book:"Tektur","Segoe UI",sans-serif;
  --mono:"SFMono-Regular","Cascadia Mono",Consolas,"Liberation Mono",monospace;
  font:16px/1.45 var(--font);font-variant-numeric:tabular-nums;letter-spacing:-.015em;
 }

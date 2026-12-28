@@ -1,0 +1,89 @@
+/* Стиль «Кибер-расследование». Подключён последним, поэтому перекрывает прежние цвета и шрифты.
+   Светится только главное: риск, путь денег и «Пуск» (правила свечения лежат в neon.css). */
+:root{
+ --font:"Onest","Segoe UI",system-ui,sans-serif;
+ --book:"Tektur","Onest","Segoe UI",sans-serif;
+ --mono:"IBM Plex Mono",Consolas,monospace;
+ --round:6px;letter-spacing:0;
+}
+:root:not([data-theme=day]){
+ --bg:#0a1016;--top:#0a1016;--panel:#101b23;--field:#14222c;--hover:#1a2d38;
+ --fg:#e9f2f5;--muted:#a3b9c3;--dim:#7f98a4;--line:#25424d;--border:#2f5361;
+ --accent:#ffb02e;--ink:#1a1306;--tone:#2a2212;--past:#25f4c8;--ghost:#52707d;
+ --coral:#ff6b84;--warning:#32141f;--gold:#ffd166;--violet:#cf8dff;--sky:#74f0ff;
+ --map:#0c161d;--seal:#0f1c24;--node-bg:#11212a;--rule:#25424d;--grain:transparent;
+ --shade:none;--grid:#25424d59;
+}
+body{background:var(--bg)}
+h1,.titleRow h1,.heading h1{font-family:var(--book);font-weight:600;letter-spacing:-.01em}
+h2,h3{font-family:var(--book);font-weight:600;letter-spacing:0}
+.brand b,.modalTop h2,.panel>h2,.historyTop h2{font-family:var(--book);font-style:normal;font-weight:600;letter-spacing:0}
+.stat strong,.caseCard strong,.quote strong,.rolePrint strong,.event strong,.cueCase strong,.cueCases>div strong,
+.tmRoleTitle,.tmTransfer strong,.tmDate strong{font-family:var(--book);font-weight:600;letter-spacing:-.01em}
+.caseValue,.columnAmount,.stepLine,.cross strong{font-family:var(--book);letter-spacing:0}
+.caseValue{font-weight:500}
+.btn,select,.search,.field,.iconBtn.box,.sceneModes{border-radius:4px}
+.riskTag,.pill{border-radius:3px;font-family:var(--mono);font-weight:600}
+section{animation:none}
+
+/* Сетка вместо волн. */
+.canvas,.tmMap,.cueCases,.boardScroll{background:
+ linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 40px,
+ linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/40px 100%,
+ radial-gradient(ellipse 70% 80% at 60% 40%,#12303a66,transparent),var(--map)}
+:root[data-theme=day] .canvas,:root[data-theme=day] .tmMap{--grid:#cfcbbd80;background:
+ linear-gradient(var(--grid) 1px,transparent 1px) 0 0/100% 40px,
+ linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/40px 100%,var(--map)}
+.canvas:after{display:none}
+#filigree{opacity:1;mask-image:none}
+.stat .rosette,.caseCard .rosette,.verdict>.rosette,.rolePrint>.rosette{opacity:.2;color:var(--past)}
+.caseCard .rosette{right:-62px;top:-84px;width:190px;height:190px}
+.stat .rosette{width:190px;height:190px;right:-56px;bottom:-92px}
+.verdict>.rosette{right:-6%;top:-26%;width:46%}
+.tmMap>.rosette{opacity:.34;width:min(62%,520px)}
+
+/* Радар вокруг часов. */
+.clock .rosette{width:206%;height:206%;left:-53%;top:-53%;opacity:.95;mask-image:none;color:var(--past)}
+.radarSweep{transform-box:view-box;transform-origin:50% 50%;animation:radarTurn 5.2s linear infinite}
+@keyframes radarTurn{to{transform:rotate(360deg)}}
+.stat .radarSweep,.caseCard .radarSweep,.verdict .radarSweep{display:none}
+#moment{border-color:var(--border)}
+
+/* Сумма набрана Tektur. */
+#amount{font:600 clamp(38px,3.7vw,66px)/1 var(--book);letter-spacing:-.01em;color:var(--fg);display:flex;align-items:center;white-space:nowrap}
+.eyebrow{letter-spacing:.06em}
+
+/* Хронология тёмная, как лента журнала. */
+.history,:root[data-theme=day] .history{background:var(--panel)}
+:root:not([data-theme=day]) .history{
+ --paper:#101b23;--fg:#e9f2f5;--muted:#a3b9c3;--dim:#7f98a4;--line:#25424d;--border:#2f5361;--hover:#1a2d38;
+ --sky:#74f0ff;--accent:#ffb02e;--selection:#1d2a2b;--inverse:#fff;--stamp:#ffb02e;
+ border:1px solid var(--line);border-left:0;background:linear-gradient(90deg,#ffffff05,transparent 30%),var(--panel)}
+.history:before{border-left:1px solid var(--line);inset:0 auto 0 34px;left:calc(clamp(17px,1.55vw,30px) + 31px);top:96px;bottom:20px;z-index:-1}
+.stub{border-bottom:1px solid var(--line)}
+.stepNum{background:var(--panel);border-radius:4px;font-family:var(--mono)}
+:root:not([data-theme=day]) .step[aria-current]{background:linear-gradient(90deg,#ffb02e24,#ffb02e0a);box-shadow:inset 3px 0 0 var(--accent)}
+:root:not([data-theme=day]) .step[aria-current] .stepNum{color:var(--ink);transform:none;animation:none}
+:root:not([data-theme=day]) .step.done .stepNum{background:#12302f;color:var(--past);border-color:#1f5d56}
+.step+.step:not([aria-current]):before{border-top:1px solid var(--line);left:58px}
+.tear{border-top:1px solid var(--line)}
+.tear:before,.tear:after{display:none}
+.related>i{transform:none;outline:0;border-radius:4px}
+#sealReview{transform:none;animation:none;border-radius:3px}
+.modalTop,#ledger th{border-bottom-style:solid;border-bottom-width:1px}
+
+/* «Машина времени»: тёмная карточка вместо бумажной. */
+:root:not([data-theme=day]) .tmReceipt{--fg:#e9f2f5;--muted:#a3b9c3;--accent:#ffb02e;--border:#2f5361;--hover:#1a2d38;
+ color:var(--fg);background:var(--panel);border-left:1px solid var(--line)}
+:root:not([data-theme=day]) .tmReceipt .btn{color:var(--fg);background:var(--field);border:1px solid var(--border)}
+:root:not([data-theme=day]) .tmReceipt .btn:hover{color:var(--fg)!important;background:var(--hover)!important}
+.tmCounter,.tmTransfer{border-style:solid;border-width:0}
+.tmCounter{border-bottom-width:1px}.tmTransfer{border-top-width:1px}
+
+@media(max-width:1020px){.history:before{display:none}:root:not([data-theme=day]) .history{border-left:1px solid var(--line)}}
+@media(max-width:740px){#amount{font-size:clamp(28px,8.6vw,44px)}}
+@media(prefers-reduced-motion:reduce){.radarSweep{animation:none}}
+
+/* Включённые переключатели спокойные: ярким остаётся только «Пуск» и главное действие. */
+:root:not([data-theme=day]) .sceneModes button[aria-pressed=true],
+:root:not([data-theme=day]) #bench .btn[aria-pressed=true]{background:var(--tone);color:var(--accent);box-shadow:inset 0 0 0 1px #ffb02e80}

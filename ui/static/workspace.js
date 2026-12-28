@@ -90,9 +90,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   let markOnly=false, accountMode=false, compare=false, watch;
   let columns=[];
   function printFace(item){
-    const kind=Trail.shape(item);
-    watch=Engraving.dial(kind);
-    put("filigree",Engraving.ribbons(kind));
+    watch=Engraving.dial();
+    put("filigree",Engraving.grid());
     put("dial",watch.ornament,watch.out);
     put("folio","Дело "+item.id+"  /  "+item.date);
     put("bars",Engraving.serial(item.id+rows.map(r=>r.id).join("")));
@@ -328,9 +327,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       put("journey",row.sender,icon("arrow"),Trail.label(row.receiver));
       put("moment",row.clock);watch.set(row.clock);
       $("moment").setAttribute("aria-label","Время операции "+row.clock);
-      const amount=Engraving.amount(row.amount);
-      if(amount)put("amount",span("amountText",row.amount),amount);
-      else put("amount",row.amount);
+      put("amount",row.amount);
       put("statement",row.text);
       if(drawn!==-1 && !reduce.matches && $("amount").animate)
         $("amount").animate([{opacity:.62,transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:260});
@@ -612,7 +609,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   function stat(name,value,symbol,ratio){
     const output=make("strong","",value);
     countUp(output);
-    const block=div("card stat",Engraving.rose(({chart:12,check:14,bank:10,wallet:16})[symbol]||18,true),
+    const block=div("card stat",Engraving.radar(true),
       div("factLine",name,icon(symbol)),output);
     if(ratio!=null){
       const p=make("progress");p.max=1;p.value=ratio;p.setAttribute("aria-label",name);
@@ -649,7 +646,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const items=list.map(c=>{
       const meta=div("caseMeta",span("",c.date),span("",c.duration),span("","Счетов · "+c.accounts));
       const item=btn("card caseCard",()=>openCase(c),div("factLine",c.id,riskTag(c)),
-        Engraving.rose(({chain:18,circle:16,fan:12})[Trail.shape(c)],true),
+        Engraving.radar(true),
         div("caseHeading",make("strong","",c.title),span("caseValue",c.total)),spark(c),meta,
         div("factLine",reviews[c.id]?.status||"Открыть дело",icon("arrow")));
       reveal(item,delay=>item.animate?.([

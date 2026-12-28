@@ -42,7 +42,7 @@
 .st-key-traceNav label[data-baseweb=radio]:after{background:#ffb02e;box-shadow:0 0 12px #ffb02ea6}
 .st-key-traceLanding button[kind=primary]{background:#ffb02e;border-color:#ffd089;box-shadow:0 0 30px #ffb02e66}
 .st-key-traceLanding button[kind=primary]:hover{background:#ffc256;box-shadow:0 0 42px #ffb02e8c}
-[data-testid=stPlotlyChart] .points path[style*="255, 71, 102"]{filter:drop-shadow(0 0 7px #ff4766)}
+[data-testid=stPlotlyChart] .points path[style*="255, 107, 132"]{filter:drop-shadow(0 0 7px #ff6b84)}
 
 @media(hover:hover){
  :root:not([data-theme=day]) #play:hover{box-shadow:inset 0 1px 0 #ffffff59,0 0 32px #ffb02ea6}
