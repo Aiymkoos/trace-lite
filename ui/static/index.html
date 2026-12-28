@@ -35,8 +35,10 @@
       <button data-screen="case" data-icon="graph" aria-current="page">Дело</button>
       <button data-screen="quality" data-icon="chart">Качество</button>
     </nav>
+    <div id="cueNav" role="group" aria-label="Сцены показа" hidden></div>
     <div class="utilities">
       <span class="demo">СНИМОК РАСЧЁТА</span>
+      <button class="btn" id="showButton" hidden title="Режим показа (P)" aria-pressed="false">Показ</button>
       <button class="iconBtn" id="theme" title="Светлая тема" aria-label="Светлая тема" data-icon="sun"></button>
     </div>
   </div>
@@ -44,6 +46,7 @@
 <main class="wrap">
   <noscript>Для интерактивного показа откройте файл в браузере с JavaScript.</noscript>
   <p id="status" role="alert" hidden></p>
+  <div id="cueTitle" hidden></div>
   <section id="empty" hidden class="card panel"><h2>В этой выписке нет дел</h2><button class="btn" data-jump="data">К операциям</button></section>
   <section id="case" aria-labelledby="headline">
     <div class="titleRow">
@@ -60,6 +63,7 @@
         </div>
       </div>
       <div class="actions">
+        <button class="iconBtn box finderAction" id="findCase" data-icon="search" hidden aria-label="Поиск по выписке"></button>
         <button class="btn" id="pinCase" hidden>На доску</button>
         <button class="btn" id="machineCase" hidden>Машина времени</button>
         <button class="btn ghost" id="wallet" data-icon="wallet" aria-pressed="false" hidden>Кошельки</button>
@@ -86,7 +90,7 @@
                 <div id="dial" aria-hidden="true"></div>
                 <time id="moment" aria-label="Время операции"></time>
               </div>
-              <button class="iconBtn box" id="expand" title="Режим показа" aria-label="Режим показа" data-icon="expand"></button>
+              <button class="iconBtn box" id="expand" title="Развернуть граф (F)" aria-label="Развернуть граф (F)" data-icon="expand"></button>
             </div>
           </div>
           <div id="stage" role="group" aria-label="Счета в деле. Выберите счёт, чтобы изучить его операции.">
@@ -142,11 +146,13 @@
   <section id="data" hidden>
     <div class="titleRow"><div><h1>Выписка</h1><p id="filename"></p></div>
       <div class="actions">
+        <button class="iconBtn box finderAction" id="findData" data-icon="search" hidden aria-label="Поиск по выписке"></button>
         <button id="csv" class="btn" data-icon="download">Скачать CSV</button>
         <button class="btn primary" data-jump="risks">Перейти к рискам <i data-icon="arrow"></i></button>
       </div>
     </div>
     <div id="totals" class="stats"></div>
+    <div id="cueSample" hidden></div>
     <div id="dataTable"><div class="card ledger">
       <div class="tableHead">
         <div class="switch"><button id="transactions" aria-pressed="true">Операции</button><button id="accounts" aria-pressed="false">Счета</button></div>
@@ -162,12 +168,14 @@
   <section id="risks" hidden>
     <div class="titleRow">
       <div><h1>Дела по уровню риска</h1><p>Сначала показаны дела с самой высокой оценкой.</p></div>
-      <div class="actions"><button class="btn" id="marked" aria-pressed="false" hidden></button><button class="btn" data-jump="data" data-icon="db">Все операции</button></div>
+      <div class="actions"><button class="iconBtn box finderAction" id="findRisk" data-icon="search" hidden aria-label="Поиск по выписке"></button>
+        <button class="btn" id="marked" aria-pressed="false" hidden></button><button class="btn" data-jump="data" data-icon="db">Все операции</button></div>
     </div>
     <div id="bench" class="toolbar"></div>
     <div id="lab"></div>
     <div class="toolbar"><h2 id="caseCount"></h2><label class="search"><i data-icon="search"></i><input type="search" id="caseQuery" placeholder="Дело, счёт или схема" aria-label="Фильтр дел"></label></div>
     <div id="cards"></div>
+    <div id="moreCases"></div>
     <div id="extras"></div>
     <div id="riskTable"></div>
   </section>
@@ -178,6 +186,7 @@
 </main>
 <footer class="wrap">
   <div><i data-icon="shield"></i>Оценка — подсказка. Решение принимает человек.</div>
+  <div id="cueKeys" hidden></div>
   <div id="shortcuts"><kbd>Пробел</kbd> Пуск / пауза <kbd>←</kbd><kbd>→</kbd> По шагам <kbd>M</kbd> Вид <kbd>F</kbd> Показ</div>
   <span class="credit">__TEAM__</span>
 </footer>

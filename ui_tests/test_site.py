@@ -104,3 +104,34 @@ def test_template_is_labelled(monkeypatch):
     next(b for b in app.button if b.label == "Объясни этот счёт").click().run()
     assert not app.exception
     assert any(h.value == "Шаблон, без ИИ" for h in app.subheader)
+
+
+def test_first_screen_and_navigation():
+    app = AppTest.from_file("app.py", default_timeout=45).run()
+    markup = "".join(h.proto.body for h in app.get("html"))
+    assert "Куда ушли деньги?" in markup
+    assert "Перетащите CSV сюда" in markup and "Выбрать файл" in markup
+    assert "stAppDeployButton" in markup and "traceNav" in markup
+    assert app.button[0].label == "Демо-данные"
+    app.button[0].click().run()
+    assert not app.exception
+    assert "Куда ушли деньги?" not in "".join(h.proto.body for h in app.get("html"))
+    assert app.session_state["revision"] == 1
+
+
+def test_component_only_restores_a_transfer_of_the_same_case(sample, monkeypatch):
+    from types import SimpleNamespace
+    from ui import component
+    event = {"caseId": "D05", "view": "case", "txId": "T000748"}
+    state = SimpleNamespace(dataset=sample, links=[], get=lambda key: event)
+    monkeypatch.setattr(component.st, "session_state", state)
+    component.receive("desk")
+    assert (state.selected, state.selected_tx, state.wallet_mode) == ("D05", "T000748", False)
+    event.update(txId="T000277", walletMode=True)
+    component.receive("desk")
+    assert state.selected_tx is None and not state.wallet_mode
+    state.links = backend.wallets(sample, backend.CRYPTO)
+    wallet = state.links[0]
+    event.update(caseId=wallet["case_id"], txId=wallet["crypto_tx_id"])
+    component.receive("desk")
+    assert state.selected_tx == wallet["crypto_tx_id"] and state.wallet_mode

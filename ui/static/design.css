@@ -83,14 +83,14 @@ section{animation:appear .34s both}
 .riskTag,.pill{display:inline-flex;align-items:center;gap:8px;border-radius:4px;font-size:14px;font-weight:600;line-height:1.25;padding:6px 10px;white-space:nowrap}
 .riskTag,.pill.high{background:var(--warning);color:var(--coral)}
 .pill{background:var(--field);color:var(--muted)}
-.pill.mid{color:var(--gold)}.pill.low{color:var(--accent)}
+.pill.mid{color:var(--gold)}.pill.low{color:var(--past);background:color-mix(in srgb,var(--past) 9%,var(--panel))}
 .meta,.caseMeta{font-size:15px;color:var(--muted);gap:11px;margin-top:8px}
 .meta span+span:before,.caseMeta span+span:before{content:"";display:inline-block;vertical-align:middle;position:relative;top:-2px;margin-right:11px;width:3px;height:3px;border-radius:50%;background:var(--dim)}
 #choose{line-height:1.08}
 #choose i{padding-top:5px}
 .meta{font:13px/1.3 var(--mono);letter-spacing:.025em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
 .meta span+span:before{height:8px;width:1px;transform:rotate(22deg);border-radius:0;background:var(--border)}
-.actions .btn{background:transparent}
+.actions .btn:not(.primary){background:transparent}
 .actions .btn[aria-pressed=true]{background:var(--tone)}
 #review:not(.stamped){border-color:var(--rule);color:var(--accent)}
 #review.stamped{animation:stamp .28s ease-out}
@@ -242,7 +242,7 @@ section{animation:appear .34s both}
 .historyTop{gap:8px;margin-top:16px}
 .historyTop h2{font:normal clamp(25px,1.9vw,36px)/1.12 var(--book);letter-spacing:-.04em}
 #counter{color:var(--muted);font:13px/1.1 var(--mono);white-space:nowrap}
-#sequence{display:flex;flex-direction:column;min-height:0;flex:1;gap:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;padding-block:6px}
+#sequence{display:flex;flex-direction:column;min-height:0;flex:1;gap:0;overflow:visible;padding-block:6px}
 .step{--accent:#ffbf77;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:14px;text-align:left;flex:1 0 auto;min-height:74px;max-height:142px;position:relative;padding:11px 15px;border-radius:6px;color:var(--fg);isolation:isolate}
 .step+.step:not([aria-current]):before{position:absolute;content:"";top:0;left:10px;right:10px;border-top:1px dashed var(--line)}
 .step[aria-current]+.step:before{opacity:0}

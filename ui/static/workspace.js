@@ -7,12 +7,15 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const {cases,accounts,operations,linkers,normal,quality} = demo;
   for(const map of [accounts,linkers,...cases.map(c=>c.roles)])Object.setPrototypeOf(map,null);
   const bankCases = cases.filter(c=>!c.wallets);
+  // Стабильная сортировка оставляет исходную хронологию при равных оценках.
+  const byRisk=operations.slice().sort((a,b)=>b.score-a.score);
   const flags=demo.flags, txById=new Map(operations.map(t=>[t.id,t]));
   const annotations=boot.annotations||{};
   const reviews=annotations.reviews||{}, marks=new Set(Object.keys(reviews));
   let syncing=true, page=0, panel="", machine, reviewFilter="";
   const commit=(extra={})=>{
-    if(!syncing)send({view:screen,caseId:current?.id,annotations:{reviews,board},...extra});
+    if(!syncing)send({view:screen,caseId:current?.id,txId:rows[playback?.drawn]?.id,
+      walletMode:!!current?.wallets,annotations:{reviews,board},...extra});
   };
   const icons = {
     profile:"M3 20h18M5 16V7h2v9M11 16V3h2v13m4 0v-5h2v5",
@@ -73,14 +76,15 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const preview = c => Trail.rowsOf(c);
   const jumpTo = id => bankCases.find(c=>c.id===id);
   const marked = c=>marks.has(c.id);
-  let timer;
+  let timer, presentation=null;
   function notify(message) {
     clearTimeout(timer);put("toast",message);$("toast").hidden=false;
     timer=setTimeout(()=>$("toast").hidden=true,3400);
   }
   for(const target of document.querySelectorAll("[data-icon]"))target.prepend(icon(target.dataset.icon));
 
-  let current=jumpTo(boot.caseId)||jumpTo(txById.get("T000743")?.cases[0])||bankCases[0];
+  const resume=cases.find(c=>c.id===boot.caseId&&!!c.wallets===!!boot.walletMode);
+  let current=resume||jumpTo(boot.caseId)||jumpTo(txById.get("T000743")?.cases[0])||bankCases[0];
   let screen="case", rows=current?preview(current):[], playback;
   let chart, nodes, sequences, ticks, movement, drawn=-1, wasPlaying=false;
   let markOnly=false, accountMode=false, compare=false, watch;
@@ -112,6 +116,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   }
   function changeMode(profile,animate=true){
     compare=profile;
+    if(screen==="case")presentation?.switchTo(profile==="ribbon"?"ribbon":"route");
     $("world").hidden=!!profile;
     $("stream").hidden=profile!=="ribbon";
     pressed($("ribbonMode"),profile==="ribbon");
@@ -183,6 +188,13 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     host.append(guide,plot,over,tracer);
     $("routes").replaceChildren(host);
     let native=false, disposed=false, ready=false, shown=index, painting=false;
+    // При смене дела Plotly может ещё добавлять кадры в старый слой.
+    let mounting=true, purged=false;
+    function release(){
+      if(!disposed || mounting || painting || purged)return;
+      purged=true;
+      if(typeof Plotly!=="undefined"&&plot.data)Plotly.purge(plot);
+    }
     const view = () => {
       paths.forEach(({hint,line,head,sheath},i)=>{
         const active=i===shown, wallet=layout.edges[i].wallet;
@@ -216,7 +228,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
         }while(!disposed && target!==shown);
         if(!disposed){native=true;view();}
       }catch{fallback();}
-      finally{painting=false;}
+      finally{painting=false;release();}
     }
     async function mount() {
       view();
@@ -229,11 +241,12 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
         ready=true;
         if(index===shown){native=true;view();}else await paint(shown);
       }catch{fallback();}
+      finally{mounting=false;release();}
     }
     mount();
     return {paint,layout,tracer,dispose(){
       disposed=true;
-      if(ready && !painting) Plotly.purge(plot);
+      release();
       host.remove();
     }};
   }
@@ -272,6 +285,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(!w||!h)return;
     if(!force && chart?.layout.viewWidth===w && chart.layout.viewHeight===h)return;
     stopMotion();chart?.dispose();
+    const min=Trail.plan(current,w,1).h;
+    $("stage").style.minHeight=Math.max(255,min)+"px";
     const layout=Trail.plan(current,w,h);
     for(const layer of [$("nodes"),$("routes")]){
       layer.style.width=layout.w+"px";layer.style.height=layout.h+"px";
@@ -338,12 +353,6 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       });
       if(compare==="ribbon")drawRibbon(i);
       if(chart && drawn!==-1)follow(i);
-      const list=$("sequence");
-      if(list.scrollHeight>list.clientHeight+2){
-        const item=sequences[i].getBoundingClientRect(),slot=list.getBoundingClientRect();
-        if(item.bottom>slot.bottom || item.top<slot.top)
-          list.scrollBy({top:item.top-slot.top-(slot.height-item.height)/2,behavior:reduce.matches?"instant":"smooth"});
-      }
     }
     put("play",icon(state.playing?"pause":again?"again":"play"),state.playing?"Пауза":again?"Повтор":i?"Дальше":"Пуск");
     $("play").disabled=$("time").disabled=$("speed").disabled=!last;
@@ -367,13 +376,16 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     put("marked",icon("flag"),"Отмечено · "+marks.size);
     pressed($("marked"),markOnly);
   }
-  function openCase(item,step=0){
+  function openCase(item,step=0,prepareOnly=false){
     if($("detail").open)$("detail").close();
     playback?.pause();
+    stopMotion();chart?.dispose();chart=null;
     current=item;rows=preview(current);
-    screen="case";changeScreen(screen);
-    caseActions();
+    step=Math.max(0,Math.min(rows.length-1,step));
     drawn=-1;wasPlaying=false;
+    $("stage").style.minHeight="";
+    if(!prepareOnly)changeScreen("case",step);
+    caseActions();
     put("headline",item.title);
     put("focusTitle",item.id+" · "+item.title);
     put("risk",...riskTag(item).childNodes);
@@ -415,15 +427,30 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     });
     put("ticks",...ticks);
     $("time").max=rows.length-1;
-    playback=new Playback(rows.length,i=>chart?.paint(i),updatePlayer,()=>notify("Выберите шаг на шкале."));
+    // При повороте экрана незавершённый кадр переносим на новую раскладку.
+    const player=new Playback(rows.length,async i=>{
+      let target;
+      do{
+        if(player!==playback)return;
+        target=chart;
+        await target?.paint(i);
+      }while(chart && target!==chart);
+    },updatePlayer,()=>notify("Выберите шаг на шкале."));
+    playback=player;
     playback.drawn=playback.position=step;
     playback.speed(Number($("speed").value));
-    updatePlayer(playback);resize(true);
-    if(step>0)beam(step,playback.delay);
+    updatePlayer(playback);
+    if(!prepareOnly){
+      resize(true);
+      if(step>0)beam(step,playback.delay);
+    }
   }
   // Остальные экраны используют те же записи. В HTML нет детекции и расчёта риска.
-  function changeScreen(next){
+  function changeScreen(next,selectedStep=playback?.drawn){
     if(next==="quality" && !quality)return;
+    if(next!=="risks"&&document.fullscreenElement?.classList.contains("timeLab")){
+      document.exitFullscreen().catch(()=>{});
+    }
     machine?.pause();
     if($("detail").open)$("detail").close();
     if(next!=="case"){
@@ -440,21 +467,38 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(!current)$("case").hidden=true;
     $("shortcuts").hidden=next!=="case" || !current;
     if(next==="risks" || next==="data"){
+      page=0;
       $(next==="risks"?"riskTable":"dataTable").append(ledger);
       renderLedger();
     }
-    if(next==="risks")renderRisks();
-    commit();
+    if(next==="risks"){
+      renderRisks();
+      if(panel==="machine"||panel==="compare")presentation?.switchTo(panel);
+    }
+    if(next==="quality")presentation?.switchTo("quality");
+    if(next==="data")presentation?.switchTo("overview");
+    commit({txId:rows[selectedStep]?.id});
     if(next==="case" && playback && drawn>=0)requestAnimationFrame(()=>resize());
     document.querySelector("main").scrollTop=0;
     window.scrollTo(0,0);
+    if(boot.key&&!syncing)$(next).scrollIntoView({block:"start"});
   }
+  let anchorY=0;
+  document.addEventListener("click",e=>{
+    if(!$("detail").open)anchorY=e.clientY||e.target.getBoundingClientRect?.().top||0;
+  },true);
   function modal(heading,...children){
     playback?.pause();machine?.pause();stopMotion();
     put("detailTitle",heading);put("detailBody",...children);
     const dialog=$("detail");
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
+    if(boot.key && dialog.getBoundingClientRect){
+      const h=dialog.getBoundingClientRect().height;
+      const y=Math.max(8,Math.min(anchorY-h*.42,window.innerHeight-h-8));
+      dialog.style.top=y+"px";
+      dialog.scrollIntoView({block:"center"});
+    }
     $("close").focus({preventScroll:true});
   }
   function choice(c,detail,step=0){
@@ -497,7 +541,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     }
     blocks.push(make("h3","","Операции счёта"));
     for(const t of operations.filter(t=>[t.sender,t.receiver].includes(id))){
-      const sent=t.sender===id, c=bankCases.find(c=>preview(c).some(r=>r.id===t.id));
+      const sent=t.sender===id, c=jumpTo(t.cases[0]);
       const row=btn("caseRow",()=>{
         if(c)openCase(c,preview(c).findIndex(r=>r.id===t.id));else inspectTransfer(t);
       },span("roundel",icon(sent?"arrow":"receive")),
@@ -508,7 +552,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     modal("Счёт "+id,...blocks);
   }
   function inspectTransfer(tx){
-    const c=bankCases.find(item=>preview(item).some(r=>r.id===tx.id));
+    const c=jumpTo(tx.cases[0]);
     const blocks=[div("detailMeta",level(tx),tx.time),
       note(tx.sender+" → "+tx.receiver+" · "+tx.amount,tx.reasons.join(" ")),
       make("h3","","Участники")];
@@ -518,9 +562,58 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(flags.board)blocks.push(pinButton("tx",tx.id));
     modal("Операция "+tx.id,...blocks);
   }
+  // Цифры считаем один раз при появлении в поле зрения. В конце восстанавливаем
+  // строку API без округлений, а доступное имя всегда содержит точную величину.
+  const motions=new Map();
+  const entrance=typeof IntersectionObserver==="undefined"?null:new IntersectionObserver(entries=>{
+    let stagger=0;
+    for(const entry of entries){
+      const node=entry.target;
+      if(!node.isConnected){entrance.unobserve(node);motions.delete(node);continue;}
+      if(!entry.isIntersecting)continue;
+      const start=motions.get(node);
+      entrance.unobserve(node);motions.delete(node);
+      if(!reduce.matches)start?.(Math.min(stagger++,6)*65);
+    }
+  },{threshold:.08});
+  function reveal(node,draw){
+    if(!entrance||reduce.matches)return;
+    for(const item of motions.keys()){
+      if(!item.isConnected && item.ownerDocument && item.dataset.tracked){
+        entrance.unobserve(item);motions.delete(item);
+      }
+    }
+    motions.set(node,draw);
+    entrance.observe(node);
+    queueMicrotask(()=>{if(node.isConnected)node.dataset.tracked="1";});
+  }
+  function countUp(node,ring=null){
+    const original=node.textContent;
+    const parts=original.match(/^(\d+(?:[ \u00a0\u202f]\d{3})*(?:,\d+)?)(.*)$/);
+    if(!parts)return;
+    const end=Number(parts[1].replace(/\s/g,"").replace(",","."));
+    if(!Number.isFinite(end)||end<=0)return;
+    const decimals=parts[1].split(",")[1]?.length||0;
+    const fmt=new Intl.NumberFormat("ru-RU",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+    node.setAttribute("aria-label",original);
+    reveal(node,()=>{
+      let first=null;
+      function frame(now){
+        if(first===null)first=now;
+        const t=reduce.matches||!node.isConnected?1:Math.min(1,(now-first)/880);
+        const value=end*(1-(1-t)**3);
+        node.textContent=t===1?original:fmt.format(value).replace(/[\u00a0\u202f]/g," ")+parts[2];
+        if(ring)ring.style.setProperty("--rate",value+"%");
+        if(t<1)requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
   function stat(name,value,symbol,ratio){
+    const output=make("strong","",value);
+    countUp(output);
     const block=div("card stat",Engraving.rose(({chart:12,check:14,bank:10,wallet:16})[symbol]||18,true),
-      div("factLine",name,icon(symbol)),make("strong","",value));
+      div("factLine",name,icon(symbol)),output);
     if(ratio!=null){
       const p=make("progress");p.max=1;p.value=ratio;p.setAttribute("aria-label",name);
       block.append(p);
@@ -555,26 +648,50 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     put("caseCount","Дела · "+list.length+(reviewFilter?" · "+reviewFilter:""));
     const items=list.map(c=>{
       const meta=div("caseMeta",span("",c.date),span("",c.duration),span("","Счетов · "+c.accounts));
-      return btn("card caseCard",()=>openCase(c),div("factLine",c.id,riskTag(c)),
+      const item=btn("card caseCard",()=>openCase(c),div("factLine",c.id,riskTag(c)),
         Engraving.rose(({chain:18,circle:16,fan:12})[Trail.shape(c)],true),
-        make("strong","",c.title),spark(c),meta,div("factLine",reviews[c.id]?.status||"Открыть дело",icon("arrow")));
+        div("caseHeading",make("strong","",c.title),span("caseValue",c.total)),spark(c),meta,
+        div("factLine",reviews[c.id]?.status||"Открыть дело",icon("arrow")));
+      reveal(item,delay=>item.animate?.([
+        {opacity:0,transform:"translateY(13px)"},{opacity:1,transform:"translateY(0)"}
+      ],{duration:390,delay,fill:"backwards",easing:"cubic-bezier(.16,.8,.27,1)"}));
+      return item;
     });
+    const batch=6;
+    let shown=Math.min(items.length,batch);
+    const more=btn("btn",()=>{
+      const first=shown;
+      shown=Math.min(shown+batch,items.length);
+      for(let i=first;i<shown;i++)items[i].hidden=false;
+      updateMore();
+      items[first]?.focus({preventScroll:true});
+    });
+    function updateMore(){
+      more.hidden=shown===items.length;
+      more.textContent="Показать ещё · "+(items.length-shown);
+    }
+    items.forEach((item,i)=>item.hidden=i>=shown);
+    updateMore();put("moreCases",more);
     put("cards",...(items.length?items:[div("card empty","Дел по этим условиям нет. Попробуйте изменить фильтр.")]));
     const blocks=[];
     if(Object.keys(linkers).length){
       const linked=div("card panel",make("h2","","Связной"));
       for(const [id,ids] of Object.entries(linkers)){
-        linked.append(btn("caseRow",()=>inspect(id),span("roundel",icon("link")),
-          span("",id,make("small","","Дел со счётом — "+ids.length)),icon("right")));
-        for(const cid of ids){
-          const c=jumpTo(cid);linked.append(choice(c,c.date+" · "+c.roles[id],
-            preview(c).findIndex(r=>[r.sender,r.receiver].includes(id))));
-        }
+        const open=btn("caseRow",()=>inspect(id),span("roundel",icon("link")),
+          span("",id,make("small","",ids.join(" · "))),icon("right"));
+        linked.append(open);
       }
       blocks.push(linked);
     }
     if(normal.length)blocks.push(div("card panel",make("h2","","Почему это не мошенничество"),
       ...normal.map(n=>fact(btn("textLink",()=>inspectTransfer(operations.find(t=>t.id===n.id)),n.title),n.explanation))));
+    for(const block of blocks){
+      const tail=Array.from(block.children).slice(4);
+      if(tail.length){
+        const more=make("details","expandList",make("summary","","Ещё · "+tail.length));
+        more.append(...tail);block.append(more);
+      }
+    }
     put("extras",...blocks);
   }
   function renderLedger(){
@@ -587,7 +704,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const head=make("thead","",make("tr","",...fields.map(k=>make("th","",k))));
     const body=make("tbody");
     const records=[fields];
-    let count=0;const per=30;
+    let count=0;const per=10;
     function add(parts){
       count++;
       const row=make("tr","",...parts.map((part,i)=>{
@@ -609,15 +726,19 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
         add([link(id),a.role,...(groupSet.length?[group]:[]),level(a),a.reasons.join(" · ")]);
       }
     }else{
-      for(const t of operations){
+      for(const t of screen==="risks"?byRisk:operations){
         if(!match(t,[t.id,t.time,t.sender,t.receiver,t.amount,...t.cases.map(id=>jumpTo(id)?.name)]))continue;
         records.push([t.id,t.time,t.sender,t.receiver,t.amount,t.score+" · "+t.level,t.reasons.join(" · ")]);
         if(count<page*per||count>=(page+1)*per){count++;continue;}
         add([btn("textLink",()=>inspectTransfer(t),t.id),t.time,link(t.sender),link(t.receiver),t.amount,level(t),t.reasons.join(" · ")||"—"]);
       }
     }
-    const previous=btn("btn",()=>{page--;renderLedger();},"Назад");
-    const next=btn("btn",()=>{page++;renderLedger();},"Далее");
+    const turn=offset=>{
+      page+=offset;renderLedger();
+      ledger.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
+    };
+    const previous=btn("btn",()=>turn(-1),"Назад");
+    const next=btn("btn",()=>turn(1),"Далее");
     previous.disabled=!page;next.disabled=count<=(page+1)*per;
     const download=btn("btn",()=>{
       const quote=v=>{
@@ -653,7 +774,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   function focusMode(value){
     document.body.classList.toggle("focus",value);
     put("expand",icon(value?"shrink":"expand"));
-    title($("expand"),value?"Выйти из показа (Esc)":"Режим показа (F)");
+    title($("expand"),value?"Свернуть граф (Esc)":"Развернуть граф (F)");
     window.scrollTo(0,0);resize(true);
   }
   function togglePlayback(){playback.playing?playback.pause():playback.play();}
@@ -689,8 +810,27 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   $("expand").onclick=()=>focusMode(!document.body.classList.contains("focus"));
   document.addEventListener("visibilitychange",()=>{if(document.hidden){machine?.pause();playback?.pause();stopMotion();}});
   document.addEventListener("keydown",e=>{
-    if(!playback || screen!=="case" || $("detail").open || e.metaKey || e.ctrlKey || e.altKey ||
-       ["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName))return;
+    if($("detail").open || e.metaKey || e.ctrlKey || e.altKey || e.target.isContentEditable)return;
+    const select=e.target.tagName==="SELECT";
+    if(["INPUT","TEXTAREA"].includes(e.target.tagName) && !e.target.readOnly && !["range","button"].includes(e.target.type))return;
+    if(select && !(presentation?.active && /^(?:Escape|KeyP|Digit[1-9]|Numpad[1-9])$/.test(e.code)))return;
+    if(presentation?.key(e)){e.preventDefault();return;}
+    if(select)return;
+    if(!presentation?.active&&flags.finder&&(e.key==="/"||e.code==="Slash")&&!e.repeat){
+      e.preventDefault();lookup();return;
+    }
+    if(screen==="risks"&&panel==="machine"&&machine){
+      if(e.target.type==="range")return;
+      if(e.code==="Space"&&e.target.tagName!=="BUTTON"){
+        if(!e.repeat)machine.playing?machine.pause():machine.play();
+      }else if(e.code==="ArrowLeft")machine.seek(Math.ceil(machine.position)-1);
+      else if(e.code==="ArrowRight")machine.seek(Math.floor(machine.position)+1);
+      else if(e.code==="Home")machine.seek(0);
+      else if(e.code==="End")machine.seek(machine.size);
+      else return;
+      e.preventDefault();return;
+    }
+    if(!playback || screen!=="case" || e.target.type==="range")return;
     if(e.code==="Space" && e.target.tagName!=="BUTTON"){if(!e.repeat)togglePlayback();}
     else if(e.code==="ArrowRight")playback.seek(playback.position+1);
     else if(e.code==="ArrowLeft")playback.seek(playback.position-1);
@@ -721,10 +861,17 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   put("filename",demo.name);
   $("marked").hidden=!flags.review;
   // __TOOLS__
+  // __FINDER__
+  // __PRESENTATION__
+  presentation=createPresentation();
   renderQuality();
-  if(current)openCase(current);
+  if(current){
+    const first=resume?Math.max(0,rows.findIndex(r=>r.id===boot.txId)):0;
+    openCase(current,first,true);
+  }
   changeScreen(boot.view||"risks");
   syncing=false;
+  if(document.body.dataset.start==="show")presentation?.enter();
   if(typeof ResizeObserver!=="undefined"){
     const observer=new ResizeObserver(()=>{resize();updateTicks();});
     observer.observe($("stage"));observer.observe($("ticks"));

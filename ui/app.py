@@ -1,7 +1,7 @@
 """TRACE Lite · основное окно и навигация."""
 import streamlit as st
 
-from ui import backend, config, component, panels
+from ui import backend, config, component, panels, render
 
 VIEWS = {"data": "Данные", "risks": "Риски", "case": "Дело", "quality": "Качество"}
 
@@ -13,7 +13,8 @@ def open_file(source, name="transactions.csv"):
         preview = dataset.snapshot()
         backend.safe_json(preview)
     except (ValueError, OSError) as error:
-        st.error(str(error))
+        st.error("Выписку не удалось загрузить.")
+        st.text(str(error))
         return
     except Exception:
         st.error("Не удалось обработать выписку. Проверьте формат дат, сумм и идентификаторов.")
@@ -22,45 +23,70 @@ def open_file(source, name="transactions.csv"):
                   if t["id"] == "T000743" and t["cases"]), None)
     if not first and dataset.result.cases:
         first = dataset.result.cases[0]["id"]
+    initial = "dataset" not in state
     state.update(dataset=dataset, revision=state.get("revision", 0)+1, selected=first, wallet_checked=False,
-                 neighbour_target=None,
+                 neighbour_target=None, selected_tx=None, wallet_mode=False,
                  links=[], annotations={}, answer=None, pdf=None, enriched=0)
+    if initial:
+        st.rerun()
     st.success("Выписка загружена. Выберите раздел «Риски».")
 
 
+def start_screen():
+    # Гравировка повторяет мотив печати в графе и не использует внешние ресурсы.
+    loops = "".join(f'<ellipse rx="152" ry="105" transform="rotate({angle})"/>' for angle in range(0, 180, 5))
+    with st.container(key="traceLanding"):
+        st.html(f"""<div class="traceIntro">
+        <svg class="traceSeal" viewBox="-200 -200 400 400" aria-hidden="true" fill="none" stroke="currentColor">
+          <circle r="188" opacity=".32" stroke-width=".8"/>
+          <circle r="179" stroke-dasharray="1 5.25" stroke-width="7" opacity=".55"/>
+          <g class="lace" stroke-width=".65" opacity=".72">{loops}</g>
+          <circle r="91" opacity=".75"/><circle r="85" opacity=".4"/>
+          <circle class="trackInk" r="165" stroke="#ffd397" stroke-width="2" stroke-dasharray="42 358"/>
+          <g transform="translate(-43 -47) scale(2.2)" stroke="none" fill="#ffcb8b">
+            <path d="M2 14 11 5h27l-4 4H12l-5 5Zm8 0 3-3h19l-3 3H10Zm5 2h5v16l-5 5Zm7 0h4v10l-4 4Z"/>
+            <path d="m2 20 4-4 4 4-4 4Z"/>
+          </g>
+        </svg>
+        <span>АНАЛИЗ ПЕРЕВОДОВ</span>
+        <h1>Куда ушли деньги?</h1>
+        <p>Загрузите выписку. TRACE Lite объединит связанные переводы в дела и покажет путь денег по шагам.</p>
+        </div>""")
+        return st.button("Демо-данные", type="primary", key="try_demo")
+
+
 def upload():
-    col, extra = st.columns([4, 1])
-    with col:
-        source = st.file_uploader("Выписка с переводами · CSV", type="csv", key="upload")
-    with extra:
-        if st.button("Демо-данные", width="stretch", type="primary"):
-            open_file(backend.DEMO)
-        if st.button("Открыть CSV", width="stretch", disabled=source is None):
-            open_file(source.getvalue(), source.name)
+    initial = "dataset" not in st.session_state
+    demo = start_screen() if initial else False
+    with st.container(key="traceImport"):
+        col, extra = st.columns([4, 1], vertical_alignment="bottom")
+        with col:
+            source = st.file_uploader("Выписка с переводами · CSV", type="csv", key="upload")
+        with extra:
+            if not initial:
+                demo = st.button("Демо-данные", width="stretch", type="primary")
+            submit = st.button("Открыть CSV", width="stretch", disabled=source is None)
+    if demo:
+        open_file(backend.DEMO)
+    elif submit and source is not None:
+        open_file(source.getvalue(), source.name)
 
 
 def run():
     st.set_page_config("TRACE Lite · " + config.TEAM, page_icon="↗", layout="wide")
     state = st.session_state
-    st.html("""<style>
-        .block-container{padding-top:2rem;padding-bottom:2rem;max-width:1920px}
-        header[data-testid=stHeader]{height:1.75rem;background:transparent}
-        [data-testid=stRadio] label p{font-size:1.08rem;font-weight:600}
-        [data-testid=stRadio] [role=radiogroup]{gap:1.7rem}
-        .mast{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px 22px}
-        .mast b{color:#ffbf77;font-size:1.5rem}.mast small{color:#98ded3;font:1rem monospace}
-        .mast span{margin-left:auto;color:#c4d7d2}
-        </style><div class="mast"><b>TRACE Lite</b><small>404 syndicate</small>
+    st.html("<style>" + render.asset("shell.css") + "</style>" + """
+        <div class="traceBrand"><b>TRACE Lite</b><small>404 syndicate</small>
         <span>Оценка — подсказка. Решение принимает человек.</span></div>""")
     if "pending" in state:
         state.view = state.pop("pending")
     views = [v for v in VIEWS if config.QUALITY or v != "quality"]
-    view = st.radio("Раздел", views, format_func=VIEWS.get, horizontal=True,
-                    key="view", label_visibility="collapsed")
-    if view == "data":
+    with st.container(key="traceNav"):
+        view = st.radio("Раздел", views, format_func=VIEWS.get, horizontal=True,
+                        key="view", label_visibility="collapsed")
+    if view == "data" or "dataset" not in state:
         upload()
     if "dataset" not in state:
-        st.info("Откройте раздел «Данные» и загрузите выписку или выберите «Демо-данные».")
         return
     if config.QUALITY and "quality" not in state:
         state.quality = backend.quality(backend.QUALITY)

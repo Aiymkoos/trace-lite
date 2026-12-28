@@ -1,0 +1,12 @@
+.lookupBar{display:flex;align-items:center;gap:8px;background:var(--field);border:1px solid var(--border);border-radius:9px;padding:5px 14px;margin-block:3px 12px}
+.lookupBar:focus-within{border-color:var(--past)}
+.lookupBar input{flex:1;background:transparent;border:none;padding-inline:4px}
+.lookupBar input:focus-visible{outline:0}
+.lookupBar svg{flex:none;color:var(--past)}
+.lookupHint{display:block;color:var(--muted);margin:7px 3px 12px;line-height:1.5}
+.resultRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;width:100%;text-align:left}
+.resultRow span:nth-child(2){overflow-wrap:anywhere}
+.resultRow .resultKind{font:13px var(--font);color:var(--dim);text-align:right;max-width:82px}
+.foundItems .resultRow[data-active=true]{background:var(--hover);box-shadow:inset 3px 0 0 var(--past)}
+.showing .finderAction{display:none!important}
+@media(max-width:560px){.resultRow .resultKind{display:none}.resultRow{grid-template-columns:auto minmax(0,1fr) auto}.lookupBar{padding:3px 9px}}
