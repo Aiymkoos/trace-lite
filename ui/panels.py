@@ -303,29 +303,26 @@ def case_tools():
     accounts = list(result.accounts.account)
     if case:
         accounts = case["accounts"]
-    left, right = st.columns([2, 3], gap="large")
+    focus = state.get("focus_account")
+    if focus and focus not in accounts:
+        accounts = [*accounts, focus]
+    key = f"detail_{state.revision}_{state.selected}"
+    if state.pop("focus_new", False) and focus:
+        state[key] = focus
+    left, right = st.columns([3, 2], gap="large")
     with left:
         st.subheader("Счёт в деле " + case["id"] if case else "Счёт из выписки")
         scores = dict(zip(result.accounts.account, result.accounts.score))
         riskiest = max(range(len(accounts)), key=lambda i: scores[accounts[i]])   # с него и начинают проверку
-        account = st.selectbox("Счёт для подробного разбора", accounts, index=riskiest,
-                               key=f"detail_{state.revision}_{state.selected}")
+        # Начальное значение задаём, только если счёт ещё не выбран на графе.
+        start = {} if key in state else {"index": riskiest}
+        account = st.selectbox("Счёт для подробного разбора", accounts, key=key, **start)
         answer = assistant(result, account) if config.ASSISTANT else None
+    with right:
         if config.REPORT:
             dossier(result, case, account, answer)
         if config.CRYPTO:
             wallets()
-    with right:
-        st.subheader("Связи счёта " + account)
-        depth = st.radio("Показать соседей", list(VIEWS), horizontal=True, format_func=VIEWS.get)
-        neighbours(result, account, depth)
-
-
-def account_graph(result, account):
-    st.subheader("Связи счёта " + account)
-    col, close = st.columns([3, 1])
-    depth = col.radio("Показать соседей", list(VIEWS), horizontal=True, format_func=VIEWS.get)
-    if close.button("Вернуться к делу"):
-        st.session_state.neighbour_target = None
-        st.rerun()
-    neighbours(result, account, depth)
+        with st.expander(f"Связи счёта {account} таблицей"):
+            depth = st.radio("Показать соседей", list(VIEWS), horizontal=True, format_func=VIEWS.get)
+            neighbours(result, account, depth)

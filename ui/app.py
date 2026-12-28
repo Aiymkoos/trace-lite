@@ -1,8 +1,8 @@
 """TRACE Lite · основное окно и навигация."""
-import base64
-
 import streamlit as st
 
+from tracelite.config import HIGH_FROM
+from tracelite.words import plural
 from ui import backend, config, component, panels, render
 
 VIEWS = {"data": "Данные", "risks": "Риски", "case": "Дело", "quality": "Качество"}
@@ -27,7 +27,7 @@ def open_file(source, name="transactions.csv"):
         first = dataset.result.cases[0]["id"]
     initial = "dataset" not in state
     state.update(dataset=dataset, revision=state.get("revision", 0)+1, selected=first, wallet_checked=False,
-                 neighbour_target=None, selected_tx=None, wallet_mode=False,
+                 focus_account=None, selected_tx=None, wallet_mode=False,
                  links=[], annotations={}, answer=None, pdf=None, enriched=0)
     if initial:
         st.rerun()
@@ -35,44 +35,39 @@ def open_file(source, name="transactions.csv"):
 
 
 def start_screen():
-    # Гравировка повторяет мотив печати в графе и не использует внешние ресурсы.
-    # st.html вырезает теги svg, поэтому печать вставлена картинкой вместе со своей анимацией.
-    loops = "".join(f'<ellipse rx="152" ry="105" transform="rotate({angle})"/>' for angle in range(0, 180, 5))
-    seal = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -200 400 400" fill="none" stroke="#25f4c8">
-          <style>.lace{{animation:turn 96s linear infinite}}.trackInk{{animation:ink 13s linear infinite}}
-            @keyframes turn{{to{{transform:rotate(360deg)}}}}@keyframes ink{{to{{stroke-dashoffset:-400}}}}
-            @media(prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
-          <circle r="188" opacity=".32" stroke-width=".8"/>
-          <circle r="179" stroke-dasharray="1 5.25" stroke-width="7" opacity=".55"/>
-          <g class="lace" stroke-width=".65" opacity=".72">{loops}</g>
-          <circle r="91" opacity=".75"/><circle r="85" opacity=".4"/>
-          <circle class="trackInk" r="165" stroke="#ffb02e" stroke-width="3" stroke-dasharray="42 358"/>
-          <g transform="translate(-43 -47) scale(2.2)" stroke="none" fill="#ffb02e">
-            <path d="M2 14 11 5h27l-4 4H12l-5 5Zm8 0 3-3h19l-3 3H10Zm5 2h5v16l-5 5Zm7 0h4v10l-4 4Z"/>
-            <path d="m2 20 4-4 4 4-4 4Z"/>
-          </g>
-        </svg>"""
-    seal = base64.b64encode(seal.encode()).decode()
+    """До загрузки: заголовок, живая сеть и кнопка. После загрузки точки той же сети собраны в дела."""
+    state = st.session_state
     with st.container(key="traceLanding"):
-        st.html(f"""<div class="traceIntro">
-        <img class="traceSeal" alt="" src="data:image/svg+xml;base64,{seal}">
-        <span>АНАЛИЗ ПЕРЕВОДОВ</span>
-        <h1>Куда ушли деньги?</h1>
-        <p>Загрузите выписку. TRACE Lite объединит связанные переводы в дела и покажет путь денег по шагам.</p>
-        </div>""")
+        if "dataset" in state:
+            found, total = len(state.dataset.result.cases), len(state.dataset.result.tx)
+            high = int((state.dataset.result.tx["risk_score"] >= HIGH_FROM).sum())
+            what = plural(found, "дело", "дела", "дел")
+            st.html(f"""<div class="traceIntro done"><span>ВЫПИСКА РАЗОБРАНА</span>
+            <h1>{found} {what}</h1>
+            <p>Переводов: {total}, с&nbsp;высоким риском: {high}. Каждая точка это один перевод.</p>
+            </div>""")
+        else:
+            st.html("""<div class="traceIntro"><span>АНАЛИЗ ПЕРЕВОДОВ</span>
+            <h1>Куда ушли деньги?</h1>
+            <p>Загрузите выписку. TRACE Lite объединит связанные переводы в дела и покажет путь денег по шагам.</p>
+            </div>""")
+        component.show_network()
+        if "dataset" in state:
+            st.empty()      # занимает место кнопки, чтобы она сразу исчезла
+            return False
         return st.button("Демо-данные", type="primary", key="try_demo")
 
 
 def upload():
     initial = "dataset" not in st.session_state
-    demo = start_screen() if initial else False
+    demo = start_screen()
     with st.container(key="traceImport"):
         col, extra = st.columns([4, 1], vertical_alignment="bottom")
         with col:
             source = st.file_uploader("Выписка с переводами · CSV", type="csv", key="upload")
         with extra:
             if not initial:
-                demo = st.button("Демо-данные", width="stretch", type="primary")
+                demo = st.button("Демо-данные", width="stretch")
             submit = st.button("Открыть CSV", width="stretch", disabled=source is None)
     if demo:
         open_file(backend.DEMO)
@@ -100,11 +95,6 @@ def run():
         state.quality = backend.quality(backend.QUALITY)
     if view == "quality":
         panels.quality_source()
-    if view != "case":
-        state.neighbour_target = None
-    if state.neighbour_target:
-        panels.account_graph(state.dataset.result, state.neighbour_target)
-        return
     component.show(view)
     if view == "case":
         panels.case_tools()

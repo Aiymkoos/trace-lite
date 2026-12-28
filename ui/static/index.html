@@ -73,7 +73,25 @@
     <div class="focusMast">
       <span>TRACE Lite <b id="focusTitle"></b></span><span class="demo">СНИМОК РАСЧЁТА</span>
     </div>
-    <div class="desk">
+    <div class="lens" role="group" aria-label="Что показать в деле">
+      <button id="routeLens" aria-pressed="true" data-icon="chain">Путь денег</button>
+      <button id="linksLens" aria-pressed="false" data-icon="graph">Связи счёта</button>
+    </div>
+    <div id="links" class="links" hidden>
+      <div class="linkField">
+        <div class="linkHead">
+          <div><h2 id="linkTitle"></h2><p id="linkCount" role="status"></p></div>
+          <div class="bar"><button class="btn" id="linkBack" data-icon="back">Назад</button>
+            <div class="sceneModes" id="linkModes" role="group" aria-label="Сколько связей показать"></div></div>
+        </div>
+        <div id="linkStage"><canvas id="linkCanvas" aria-hidden="true"></canvas><div id="linkNodes" role="group" aria-label="Связанные счета"></div>
+          <p id="linkNone" class="note" hidden>Счёт не входит в группу. Магазины мы в группы не включаем: там платят все подряд.</p></div>
+        <div class="linkFoot"><p id="linkHint"></p>
+          <span class="high"><i></i>Высокий риск</span><span class="mid"><i></i>Средний риск или источник</span><span><i></i>Низкий риск</span></div>
+      </div>
+      <aside id="linkInfo" aria-label="Выбранный счёт"></aside>
+    </div>
+    <div class="desk" id="desk">
       <article class="card viewer" aria-label="Путь денег">
         <div class="canvas" id="face">
           <div id="filigree" aria-hidden="true"></div>

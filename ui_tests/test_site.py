@@ -57,10 +57,10 @@ def test_callbacks_and_downloads():
     next(b for b in app.button if b.label == "Пример с кошельками").click().run()
     assert not app.exception
     assert len(app.session_state.links) == 5
-    app.session_state["neighbour_target"] = "ACC0188"
+    app.session_state["focus_account"], app.session_state["focus_new"] = "ACC0188", True   # нажали на графе
     app.run()
     assert not app.exception and app.get("plotly_chart")
-    assert any("ACC0188" in h.value for h in app.subheader)
+    assert app.selectbox[0].value == "ACC0188"
 
 
 def test_separate_results(sample):
@@ -135,3 +135,27 @@ def test_component_only_restores_a_transfer_of_the_same_case(sample, monkeypatch
     event.update(caseId=wallet["case_id"], txId=wallet["crypto_tx_id"])
     component.receive("desk")
     assert state.selected_tx == wallet["crypto_tx_id"] and state.wallet_mode
+
+
+def test_first_screen_network(sample, monkeypatch):
+    from types import SimpleNamespace
+    from ui import component
+    page = sample.snapshot()
+    data = backend.field(page)
+    assert (data["count"], data["all"], len(data["cases"])) == (1000, 27, 27)
+    rows = {c["id"]: [r["id"] for r in c["rows"]] for c in page["cases"]}
+    points = {e[2] for c in data["cases"] for e in c["edges"]}
+    assert len(points) == len({t for ids in rows.values() for t in ids})       # одна точка на перевод
+    assert all(len(c["edges"]) == len(rows[c["id"]]) for c in data["cases"])
+    assert all(0 <= i < len(c["nodes"]) for c in data["cases"] for e in c["edges"] for i in e[:2])
+    state = {"field": {"caseId": "D09", "view": "case", "click": 7}, "dataset": sample}
+
+    class State(dict):
+        __getattr__, __setattr__ = dict.get, dict.__setitem__
+    state = State(state)
+    monkeypatch.setattr(component.st, "session_state", state)
+    component.open_from_network()
+    assert (state.selected, state.pending, state.jump["caseId"]) == ("D09", "case", "D09")
+    state.field = {"caseId": "нет такого"}
+    component.open_from_network()
+    assert state.selected == "D09"

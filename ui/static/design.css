@@ -132,7 +132,7 @@ section{animation:appear .34s both}
 .clock{display:grid;position:relative;width:var(--clock);height:var(--clock);place-items:center;pointer-events:none}
 #dial,.watch,.clock .rosette{position:absolute;inset:0;width:100%;height:100%}
 .clock .rosette{width:245%;height:245%;left:-72.5%;top:-72.5%;opacity:.6;mask-image:radial-gradient(circle,#000 30%,#000a 56%,transparent 70%)}
-.hand{transform-box:view-box;transform-origin:50% 50%;transition:transform .73s cubic-bezier(.22,.8,.25,1)}
+.hand{transform-origin:0 0;transition:transform .73s cubic-bezier(.22,.8,.25,1)}
 #moment{position:absolute;top:87%;background:var(--seal);font:600 clamp(14px,1vw,18px)/1.05 var(--mono);letter-spacing:.055em;color:var(--fg);border:1px solid var(--rule);padding:4px 10px;border-radius:3px;font-variant-numeric:tabular-nums}
 #stage{position:relative;flex:1;margin:0 8px;isolation:isolate}
 #routes,#nodes,.layer,.plot{position:absolute;inset:0}

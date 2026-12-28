@@ -381,6 +381,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     step=Math.max(0,Math.min(rows.length-1,step));
     drawn=-1;wasPlaying=false;
     $("stage").style.minHeight="";
+    changeLens("route");
     if(!prepareOnly)changeScreen("case",step);
     caseActions();
     put("headline",item.title);
@@ -524,10 +525,11 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const blocks=[meta,make("p","",a.reasons.join(" · "))];
     if(inside && current.reasons[id])blocks.push(note(current.id+" · "+inside,current.reasons[id]));
     accountTools(id,blocks);
-    if(boot.key)blocks.push(btn("btn",()=>{
+    if(current)blocks.push(btn("btn",()=>{
       $("detail").close();
-      commit({view:"case",inspectAccount:id});
-    },"Открыть граф соседей",icon("graph")));
+      if(screen!=="case")changeScreen("case");
+      changeLens("links",id);
+    },"Связи счёта",icon("graph")));
     const related=bankCases.filter(c=>c.roles[id]);
     if(related.length){
       blocks.push(make("h3","",linkers[id]?"Связной · роли в делах":"Роль в деле"));
@@ -857,6 +859,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const ledger=$("dataTable").children[0];
   put("filename",demo.name);
   $("marked").hidden=!flags.review;
+  // __LINKS__
   // __TOOLS__
   // __FINDER__
   // __PRESENTATION__
@@ -870,12 +873,16 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   syncing=false;
   if(document.body.dataset.start==="show")presentation?.enter();
   if(typeof ResizeObserver!=="undefined"){
-    const observer=new ResizeObserver(()=>{resize();updateTicks();});
-    observer.observe($("stage"));observer.observe($("ticks"));
-  }else window.addEventListener("resize",()=>{resize();updateTicks();});
-  return view=>{
-    if(view===screen)return;
+    const observer=new ResizeObserver(()=>{resize();updateTicks();links.resize();});
+    observer.observe($("stage"));observer.observe($("ticks"));observer.observe($("linkStage"));
+  }else window.addEventListener("resize",()=>{resize();updateTicks();links.resize();});
+  let jumped=boot.jump?.click;
+  return (view,jump)=>{
+    // Дело, на которое нажали на первом экране.
+    const wanted=jump&&jump.click!==jumped?jumpTo(jump.caseId):null;
+    if(!wanted&&view===screen)return;
     syncing=true;
+    if(wanted){jumped=jump.click;openCase(wanted,0,true);}
     changeScreen(view);
     syncing=false;
   };

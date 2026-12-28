@@ -44,7 +44,7 @@ section{animation:none}
 
 /* Радар вокруг часов. */
 .clock .rosette{width:206%;height:206%;left:-53%;top:-53%;opacity:.95;mask-image:none;color:var(--past)}
-.radarSweep{transform-box:view-box;transform-origin:50% 50%;animation:radarTurn 5.2s linear infinite}
+.radarSweep{transform-origin:0 0;animation:radarTurn 5.2s linear infinite}
 @keyframes radarTurn{to{transform:rotate(360deg)}}
 .stat .radarSweep,.caseCard .radarSweep,.verdict .radarSweep{display:none}
 #moment{border-color:var(--border)}

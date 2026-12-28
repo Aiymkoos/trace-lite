@@ -9,6 +9,7 @@ import json
 
 import pandas as pd
 from tracelite import api
+from tracelite.config import GRAPH_MAX_NODES
 from ui import config
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -123,8 +124,26 @@ class Dataset:
         linkers = {x["account"]: x["case_ids"] for x in result.connectors} if config.LINKERS else {}
         return dict(name=self.name, cases=cases, operations=txs, accounts=accounts,
                     total=money(self.summary["total"]), normal=normal, linkers=linkers,
+                    shops=sorted(result.shops), graphLimit=GRAPH_MAX_NODES,
                     flags=config.flags(), review=config.REVIEW, csv=csv_text(self.original),
                     quality=quality_data(quality) if config.QUALITY and quality is not None else None)
+
+
+FIELD_CASES = 40    # больше фигур на первом экране не разглядеть
+
+
+def field(snapshot):
+    """Дела для первого экрана: где стоят счета и какой точкой нарисован каждый перевод."""
+    number, cases = {}, []
+    for case in [c for c in snapshot["cases"] if not c["wallets"]][:FIELD_CASES]:
+        places = {n["id"]: i for i, n in enumerate(case["nodes"])}
+        edges = [[places[r["sender"]], places[r["receiver"]], number.setdefault(r["id"], len(number))]
+                 for r in case["rows"]]
+        cases.append(dict(id=case["id"], title=case["title"], score=case["score"], total=case["total"],
+                          level=case["risk"].split(" · ")[1], edges=edges,
+                          nodes=[[n["x"], n["y"]] for n in case["nodes"]]))
+    return dict(count=len(snapshot["operations"]), cases=cases,
+                all=sum(not c["wallets"] for c in snapshot["cases"]))
 
 
 def load(source, name="transactions.csv"):

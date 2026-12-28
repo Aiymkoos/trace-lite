@@ -29,7 +29,7 @@
     const args=event.data.args;
     if(sync && revision!==args.key){window.location.reload();return;}
     revision=args.key;
-    if(sync)sync(args.view);
+    if(sync)sync(args.view,args.jump);
     else start(JSON.parse(args.payload),args,value=>post("setComponentValue",{dataType:"json",value:{...value,sequence:++sequence}}));
     fit();
   });

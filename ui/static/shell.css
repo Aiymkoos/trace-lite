@@ -28,16 +28,21 @@ header[data-testid=stHeader]{height:1.75rem;background:transparent}
 .st-key-traceLanding{position:relative;background:linear-gradient(#25424d59 1px,transparent 1px) 0 0/100% 40px,linear-gradient(90deg,#25424d59 1px,transparent 1px) 0 0/40px 100%,#0c161d;border:1px solid #25424d;
   isolation:isolate;overflow:hidden;border-radius:6px;margin:clamp(6px,2vh,30px) 0 7px;
   padding:clamp(36px,5vw,90px) clamp(28px,5.4vw,108px);min-height:clamp(340px,42vh,505px);justify-content:center}
-.traceIntro{max-width:60%;position:relative}
-.traceIntro h1{padding:12px 0 18px;font:600 clamp(42px,4.7vw,88px)/1.06 Tektur,"Segoe UI",sans-serif;letter-spacing:-.015em;text-wrap:balance}
-.traceIntro p{margin:0 0 13px;color:#b8ccd5;font:400 clamp(17px,1.35vw,24px)/1.5 Onest,"Segoe UI",sans-serif;max-width:51ch}
+.traceIntro{max-width:66%;position:relative;z-index:1;pointer-events:none}
+/* Сеть лежит под текстом и занимает весь блок. Текст и кнопка остаются поверх. */
+.st-key-traceLanding [data-testid=stElementContainer]:has(iframe),.st-key-traceLanding [data-testid=stCustomComponentV1]{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:0;opacity:1!important}
+.st-key-traceLanding iframe{position:absolute;inset:0;width:100%!important;height:100%!important}
+.st-key-traceLanding [data-testid=stElementContainer]:has(.traceIntro),.st-key-traceLanding [data-testid=stElementContainer]:has(button){position:relative;z-index:1;pointer-events:none}
+.st-key-traceLanding button{pointer-events:auto}
+.traceIntro.done{max-width:31%}.traceIntro.done h1{font-size:clamp(46px,5.6vw,104px);color:#ffb02e}
+.traceIntro h1{margin:0;padding:14px 0 20px;font:600 clamp(42px,4.7vw,88px)/1.06 Tektur,"Segoe UI",sans-serif;letter-spacing:-.015em;text-wrap:balance}
+.traceIntro p{margin:0 0 13px;color:#b8ccd5;font:400 clamp(17px,1.35vw,24px)/1.5 Onest,"Segoe UI",sans-serif;max-width:46ch}
 .traceIntro span{font:500 14px/1.4 "IBM Plex Mono",Consolas,monospace;letter-spacing:.14em;color:#25f4c8}
 .st-key-traceLanding button[kind=primary]{min-width:min(100%,270px);min-height:64px;padding:12px 35px;border-radius:4px;
   background:#ffb02e;border:1px solid #ffc256;color:#1c2118;transition:all .24s;box-shadow:0 12px 30px #050e0e33}
 .st-key-traceLanding button[kind=primary] p{font-size:21px;font-weight:650}
 .st-key-traceLanding button[kind=primary]:hover{transform:translateY(-2px);box-shadow:0 4px 28px #ffb02e29;background:#ffc256}
 .st-key-traceLanding button[kind=primary]:after{content:"→";font:22px/1.1 "IBM Plex Mono",monospace;margin-left:16px}
-.traceSeal{position:absolute;right:-59%;width:56%;height:auto;top:64%;transform:translateY(-48%);color:#80d2bc;overflow:visible;pointer-events:none}
 .st-key-traceImport [data-testid=stFileUploader] label p{font-size:16px}
 .st-key-traceImport button{min-height:44px}
 .st-key-traceImport button[kind=primary]{color:#1c2118;font-weight:650}
@@ -48,7 +53,7 @@ header[data-testid=stHeader]{height:1.75rem;background:transparent}
   .st-key-traceNav label[data-baseweb=radio]{flex:1 1 auto;padding:13px 4px!important}
   .st-key-traceNav label[data-baseweb=radio] p{font-size:clamp(14px,3.9vw,17px);white-space:nowrap}
   .traceIntro{max-width:100%}.traceIntro h1{font-size:clamp(36px,8.4vw,60px)}.traceIntro p{font-size:17px}
-  .traceSeal{opacity:.16;width:115%;right:-66%;z-index:-1}
+  .traceIntro.done{max-width:100%}.st-key-traceLanding:has(.done){min-height:640px;justify-content:flex-start}
   .st-key-traceLanding{padding:38px 22px}.st-key-traceLanding button[kind=primary]{padding:12px 22px}
 }
 @media(max-width:480px){
@@ -56,4 +61,4 @@ header[data-testid=stHeader]{height:1.75rem;background:transparent}
   [data-testid=stFileUploaderDropzone] button{min-width:100px;padding:9px}
   [data-testid=stFileUploaderDropzone] button:after{font-size:14px}
 }
-@media(prefers-reduced-motion:reduce){.traceSeal *,.st-key-traceNav *,.st-key-traceLanding *{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.st-key-traceNav *,.st-key-traceLanding *{animation:none!important;transition:none!important}}
