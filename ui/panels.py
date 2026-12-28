@@ -141,7 +141,7 @@ def neighbours(result, account, depth):
         if group is None:
             st.info("Счёт не входит в группу. Магазины мы в группы не включаем: там платят все подряд.")
             return
-        st.markdown(f'**Группа {group["group_id"]}: {group["size"]} счетов, с высоким риском {group["high_accounts"]}.** '
+        st.markdown(f'**Группа {group["group_id"]}. Счетов: {group["size"]}, с высоким риском: {group["high_accounts"]}.** '
                     + ("Дела: " + ", ".join(group["case_ids"]) + "." if group["case_ids"] else "Дел нет."))
         st.caption("Эти счета чаще переводят друг другу, чем остальным. Группа не значит «сообщники» "
                    "и не влияет на оценку.")
