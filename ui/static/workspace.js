@@ -265,6 +265,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       duration:delay*.77,delay:k*delay*.016,easing:"cubic-bezier(.37,.05,.26,1)",fill:"both"
     }));
     movement={cancel(){group.forEach(a=>a.cancel());}};
+    group[0].onfinish=()=>ping(rows[i].receiver);    // деньги дошли до получателя
     group.at(-1).onfinish=()=>{tracer.hidden=true;};
   }
   function createNodes(){
@@ -317,6 +318,30 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       b.hidden=!showAllTicks && i!==last && (i%stride!==0 || last-i<stride*.7);
     });
   }
+  // Цифры суммы прокручиваются, как на счётчике. Полоску цифр рисует CSS, поэтому
+  // в тексте страницы всегда стоит настоящая сумма.
+  function rollAmount(text,before){
+    const probe=make("i");
+    if(!before||before===text||reduce.matches||!probe.animate){put("amount",text);return;}
+    const old=before.replace(/\D/g,""),total=text.replace(/\D/g,"").length;
+    let k=0;
+    put("amount",span("digits",...Array.from(text,ch=>{
+      if(!/\d/.test(ch))return ch;
+      const place=total-1-k,from=Number(old.at(-1-place)||0),strip=make("i"),wheel=span("wheel",ch,strip);
+      const turn=strip.animate([{transform:"translateY("+-from*1.1+"em)"},
+        {transform:"translateY("+-(Number(ch)+(k>2?20:10))*1.1+"em)"}],
+        {duration:480+k*85,easing:"cubic-bezier(.16,.8,.24,1)",fill:"both"});
+      turn.onfinish=()=>wheel.classList.add("still");
+      k++;return wheel;
+    })));
+  }
+  function ping(name){
+    const node=nodes.find(n=>n.name===name)?.node;
+    if(!node)return;
+    const wave=make("i","ping");
+    wave.onanimationend=e=>{if(e.pseudoElement==="::after")wave.remove();};
+    node.append(wave);
+  }
   function updatePlayer(state){
     if(state!==playback)return;
     const i=state.drawn,row=rows[i],last=rows.length-1,changed=i!==drawn;
@@ -327,10 +352,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       put("journey",row.sender,icon("arrow"),Trail.label(row.receiver));
       put("moment",row.clock);watch.set(row.clock);
       $("moment").setAttribute("aria-label","Время операции "+row.clock);
-      put("amount",row.amount);
       put("statement",row.text);
-      if(drawn!==-1 && !reduce.matches && $("amount").animate)
-        $("amount").animate([{opacity:.62,transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:260});
+      rollAmount(row.amount,drawn===-1?null:rows[drawn]?.amount);
       put("counter","Шаг "+(i+1)+" из "+rows.length);
       $("time").value=i;
       const manual=$("manualStep");
@@ -651,9 +674,6 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
         Engraving.radar(true),
         div("caseHeading",make("strong","",c.title),span("caseValue",c.total)),spark(c),meta,
         div("factLine",reviews[c.id]?.status||"Открыть дело",icon("arrow")));
-      reveal(item,delay=>item.animate?.([
-        {opacity:0,transform:"translateY(13px)"},{opacity:1,transform:"translateY(0)"}
-      ],{duration:390,delay,fill:"backwards",easing:"cubic-bezier(.16,.8,.27,1)"}));
       return item;
     });
     const batch=6;

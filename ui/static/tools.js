@@ -232,8 +232,6 @@
             div("tmEnds",row.sender,icon("arrow"),row.receiver)));
         open.replaceChildren(scene.id+" · В дело",icon("arrow"));
         open.onclick=()=>openCase(scene,step);
-        if(!reduce.matches&&lastStep!==-1&&card.animate)
-          card.animate([{opacity:.54,transform:"translateY(3px)"},{opacity:1,transform:"none"}],{duration:180});
         hubRole.textContent=role;
         tabs.forEach((tab,i)=>{
           tab.dataset.state=i===chapter?"active":i<chapter?"past":"future";pressed(tab,i===chapter);

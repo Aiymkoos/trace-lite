@@ -291,12 +291,12 @@ test("Кольцо и число синхронны, итоговые суммы
   assert.ok(e.totals.textContent.includes(snapshot.total));
   const list=snapshot.cases.filter(c=>!c.wallets);
   assert.equal(e.cards.children.filter(n=>!n.hidden).length,6);
-  assert.equal(e.cards.children[0].animations,1);
+  assert.equal(e.cards.children[0].animations,undefined);   // тексты и таблицы не двигаем
   assert.ok(e.cards.children.every((n,i)=>n.textContent.includes(list[i].total)));
   find(e.moreCases,"Показать ещё").click();
   assert.equal(e.cards.children.filter(n=>!n.hidden).length,12);
   const calm=session({manualTime:true,animateEntry:true,reduced:true});
-  calm.enter();assert.equal(calm.e.cards.children[0].animations,undefined);
+  calm.enter();
   assert.match(calm.e.lab.textContent,/4 200 000/);
 });
 
