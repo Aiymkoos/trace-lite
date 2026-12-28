@@ -363,6 +363,14 @@ def test_unusual_amount_to_a_shop_is_only_medium():
     assert [note["kind"] for note in result.safe_notes] == ["Крупная покупка"]
 
 
+def test_raised_amount_is_never_called_usual():
+    """Сумма в 4,5 раза выше обычной баллов не даёт, но назвать её обычной было бы неправдой."""
+    result = run(habit("S", 10_000) + [tx("U", "10 12:00", "S", "R", 45_000), tx("V", "11 12:00", "S", "R", 15_000)])
+    assert scores(result)["U"] == scores(result)["V"] == 0
+    assert reasons(result, "U") == ["Сумма в 4,5 раза выше обычной для этого счёта. Других признаков нет"]
+    assert reasons(result, "V") == [NO_SIGNS]
+
+
 def test_reason_says_what_the_amount_was_compared_with():
     """У счёта два перевода: привычек ещё нет, значит «обычной для этого счёта» писать нельзя."""
     new = run([tx("OLD", "9 12:00", "S", "R", 9_000), tx("U", "10 12:00", "S", "R", 590_000)])

@@ -299,6 +299,8 @@ def dossier(result, case, account, answer):
 def amount_range(amount):
     """Границы ползунка: от десятой части суммы до двойной, но не меньше 150 000 ₸. Настоящая сумма попадает точно."""
     step = 1000 if amount >= 200_000 else 100 if amount >= 20_000 else 10
+    while max(amount, 150_000) / step > 1500:   # иначе у миллиардной суммы миллионы делений и ползунок тормозит
+        step *= 10
     return amount - int(amount * 0.9 / step) * step, amount + math.ceil(max(amount, 150_000 - amount) / step) * step, step
 
 

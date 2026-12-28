@@ -62,13 +62,14 @@ def upload():
     initial = "dataset" not in st.session_state
     demo = start_screen()
     with st.container(key="traceImport"):
-        col, extra = st.columns([4, 1], vertical_alignment="bottom")
+        col, extra = st.columns([4, 1])
         with col:
             source = st.file_uploader("Выписка с переводами · CSV", type="csv", key="upload")
         with extra:
+            # «Открыть CSV» сверху: когда файл выбран, кнопка не должна уезжать из-под курсора.
+            submit = st.button("Открыть CSV", width="stretch", disabled=source is None)
             if not initial:
                 demo = st.button("Демо-данные", width="stretch")
-            submit = st.button("Открыть CSV", width="stretch", disabled=source is None)
     if demo:
         open_file(backend.DEMO)
     elif submit and source is not None:

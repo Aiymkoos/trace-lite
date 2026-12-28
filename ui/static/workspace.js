@@ -671,6 +671,11 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     });
     return ink;
   }
+  // Таблица стоит под делами. Кнопка ведёт прямо к ней: операции идут от самых рискованных.
+  $("byRisk").onclick=()=>{
+    if(accountMode)$("transactions").onclick();
+    $("riskTable").scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
+  };
   function renderRisks(){
     markButtons();
     renderLab();

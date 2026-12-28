@@ -80,6 +80,13 @@ def test_separate_results(sample):
     assert len(single.snapshot()["operations"]) == 1
 
 
+def open_csv(app):
+    """После загрузки «Открыть CSV» стоит первой: иначе после выбора файла под курсором окажется «Демо-данные»."""
+    labels = [b.label for b in app.button if b.label in ("Открыть CSV", "Демо-данные")]
+    assert labels == ["Открыть CSV", "Демо-данные"]
+    return next(b for b in app.button if b.label == "Открыть CSV")
+
+
 def test_upload_recovery_and_new_session(monkeypatch, sample):
     import io
     import streamlit as st
@@ -89,11 +96,11 @@ def test_upload_recovery_and_new_session(monkeypatch, sample):
     app = AppTest.from_file("app.py", default_timeout=45).run()
     app.button[0].click().run()
     app.session_state.annotations = {"reviews": {"D05": {"status": "Проверено"}}}
-    app.button[1].click().run()
+    open_csv(app).click().run()
     assert not app.exception and app.error
     assert app.session_state.annotations["reviews"] and app.session_state.revision == 1
     upload.write(sample.original.head(1).to_csv(index=False).encode())
-    app.button[1].click().run()
+    open_csv(app).click().run()
     assert not app.exception and not app.error
     assert app.session_state.annotations == {} and app.session_state.revision == 2
     assert app.session_state.selected is None and app.session_state.pdf is None

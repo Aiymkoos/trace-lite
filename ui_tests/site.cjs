@@ -200,6 +200,13 @@ test("Компонент согласует экран со Streamlit, восп�
   assert.equal(values().length,length);
   assert.equal(e.counter.textContent,"Шаг 2 из 5");
 });
+test("«Операции по риску» показывает операции, даже если были открыты счета",()=>{
+  const {e,tab}=session();tab(1);
+  e.accounts.click();let shown=0;e.riskTable.scrollIntoView=()=>{shown++;};
+  e.byRisk.click();
+  const rows=walk(e.ledger).filter(n=>n.dataset.kind==="operations");
+  assert.equal(shown,1);assert.equal(rows.length,10);assert.match(rows[0].textContent,/100/);
+});
 test("Прошлый раздел от Streamlit не закрывает подсказки и не уводит с дела",()=>{
   const {e,render}=session({embedded:true});
   render("risks");e.tourRisks.click();

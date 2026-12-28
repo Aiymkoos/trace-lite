@@ -32,11 +32,11 @@ def test_trial_changes_only_the_copy(sample):
     assert sample.original.equals(before) and list(sample.result.tx["risk_score"]) == scores
 
 
-@pytest.mark.parametrize("amount", [10, 2_670, 23_290, 49_900, 464_900, 4_200_000])
+@pytest.mark.parametrize("amount", [10, 2_670, 23_290, 49_900, 464_900, 4_200_000, 4_758_123_456])
 def test_slider_can_show_the_real_amount(amount):
     low, high, step = panels.amount_range(amount)
     assert 0 < low <= amount < high and (amount - low) % step == 0 and (high - low) % step == 0
-    assert high >= 150_000
+    assert high >= 150_000 and (high - low) / step < 3500
 
 
 def test_sliders_on_the_screen():

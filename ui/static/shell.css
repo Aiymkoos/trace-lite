@@ -45,6 +45,7 @@ header[data-testid=stHeader]{height:1.75rem;background:transparent}
 .st-key-traceLanding button[kind=primary]:after{content:"→";font:22px/1.1 "IBM Plex Mono",monospace;margin-left:16px}
 .st-key-traceImport [data-testid=stFileUploader] label p{font-size:16px}
 .st-key-traceImport button{min-height:44px}
+@media(min-width:641px){.st-key-traceImport [data-testid=stColumn]:last-child{padding-top:36px}}
 .st-key-traceImport button[kind=primary]{color:#1c2118;font-weight:650}
 @media(max-width:800px){
   .traceBrand span{margin:0;font-size:14px}

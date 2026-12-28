@@ -2,10 +2,12 @@
 from collections import defaultdict
 
 from . import config as c
+from .rules import ratio_text
 from .words import capital, count, money, of_accounts, of_transfers, transfers
 
 NO_SIGNS = "Обычная сумма и время для этого счёта"
 NO_SIGNS_NO_HISTORY = "Признаков риска нет: сумма обычная для этого файла, своей истории у счёта мало"
+NOTICEABLE_RATIO = 2   # только для текста причины, на оценку не влияет
 
 
 def level(score):
@@ -39,8 +41,15 @@ def score_transactions(book, schemes, weak):
         signs = sorted(weak_of[t.row], key=lambda s: -c.WEAK_POINTS[s.kind])
         scores.append(transaction_score(found, signs))
         texts = [s.reason for s in found] + [s.text for s in signs]
-        reasons.append(top_reasons(texts) or [NO_SIGNS if book.has_history(t) else NO_SIGNS_NO_HISTORY])
+        reasons.append(top_reasons(texts) or [no_signs(book, t)])
     return scores, reasons
+
+
+def no_signs(book, t):
+    """Признаков нет, но «обычная сумма» пишем, только если она правда обычная."""
+    if book.ratio[t.row] >= NOTICEABLE_RATIO:
+        return f"Сумма {ratio_text(book, t)}. Других признаков нет"
+    return NO_SIGNS if book.has_history(t) else NO_SIGNS_NO_HISTORY
 
 
 def transaction_score(schemes, signs):
