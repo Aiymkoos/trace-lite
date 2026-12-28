@@ -38,12 +38,9 @@ header[data-testid=stHeader]{height:1.75rem;background:transparent}
 .st-key-traceLanding button[kind=primary]:hover{transform:translateY(-2px);box-shadow:0 4px 28px #ffbf7729;background:#ffd097}
 .st-key-traceLanding button[kind=primary]:after{content:"→";font:24px/1.1 Georgia,serif;margin-left:16px}
 .traceSeal{position:absolute;right:-59%;width:56%;height:auto;top:64%;transform:translateY(-48%);color:#80d2bc;overflow:visible;pointer-events:none}
-.traceSeal .lace{animation:stampTurn 96s linear infinite;transform-origin:center;transform-box:view-box}
-.traceSeal .trackInk{animation:stampLine 13s linear infinite}
-@keyframes stampTurn{to{transform:rotate(360deg)}}
-@keyframes stampLine{to{stroke-dashoffset:-400}}
 .st-key-traceImport [data-testid=stFileUploader] label p{font-size:16px}
 .st-key-traceImport button{min-height:44px}
+.st-key-traceImport button[kind=primary]{color:#1c2118;font-weight:650}
 @media(max-width:800px){
   .traceBrand span{margin:0;font-size:14px}
   .st-key-traceNav label[data-baseweb=radio]{flex:1;padding:13px 4px!important}

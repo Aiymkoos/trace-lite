@@ -1,0 +1,52 @@
+/* Неон для тёмной темы. Светится только главное: риск, путь денег и «Пуск».
+   Файл подключён последним в ui/render.py и ui/app.py. Уберите его оттуда, и вернутся прежние цвета. */
+:root:not([data-theme=day]){
+ --accent:#ffb02e;--past:#25f4c8;--coral:#ff6b84;--violet:#cf8dff;--sky:#74f0ff;
+ --tone:#3a2a10;--warning:#3b1420;--halo:#ffb02e4d;
+ --glow-path:0 0 6px #25f4c8b3;--glow-now:0 0 7px #ffb02ecc;
+}
+
+/* Путь денег: пройденные переводы мятные, текущий янтарный. */
+:root:not([data-theme=day]) .plot .js-line[style*="37, 244, 200"]{filter:drop-shadow(var(--glow-path))}
+:root:not([data-theme=day]) .plot .js-line[style*="255, 176, 46"]{filter:drop-shadow(var(--glow-now))}
+:root:not([data-theme=day]) .plot .js-line[style*="207, 141, 255"]{filter:drop-shadow(0 0 7px #cf8dffcc)}
+:root:not([data-theme=day]) .step{--accent:#ffb02e}
+:root:not([data-theme=day]) .guide path.sheath{opacity:.2}
+:root:not([data-theme=day]) .ember:first-child{box-shadow:0 0 8px 2px var(--active),0 0 26px 9px var(--active)}
+:root:not([data-theme=day]) .node[data-state=past]{box-shadow:0 0 14px #25f4c84d}
+:root:not([data-theme=day]) .node[data-state=from]{box-shadow:0 0 20px var(--halo)}
+:root:not([data-theme=day]) .node[data-state=to]{box-shadow:0 0 0 6px color-mix(in srgb,var(--active) 16%,transparent),0 0 34px 4px color-mix(in srgb,var(--active) 55%,transparent)}
+:root:not([data-theme=day]) .column[data-state=current] .columnInk{box-shadow:0 0 26px #ffb02e80}
+:root:not([data-theme=day]) .column[data-state=past] .columnInk{box-shadow:0 0 12px #25f4c833}
+:root:not([data-theme=day]) .weave[data-state=active]{filter:drop-shadow(var(--glow-path))}
+:root:not([data-theme=day]) .cross[data-state=active] strong{box-shadow:0 0 28px #ffb02e8c}
+:root:not([data-theme=day]) .tmEdge[data-state=active] .tmInk{filter:drop-shadow(var(--glow-now))}
+:root:not([data-theme=day]) .tmPoint[data-state=active] rect{filter:drop-shadow(0 0 6px #ffb02e80)}
+:root:not([data-theme=day]) .key span:first-child i{box-shadow:var(--glow-now)}
+:root:not([data-theme=day]) .key span:nth-child(2) i{box-shadow:var(--glow-path);opacity:1}
+
+/* Высокий риск. */
+:root:not([data-theme=day]) .riskTag,
+:root:not([data-theme=day]) .pill.high{box-shadow:inset 0 0 0 1px #ff6b8480,0 0 14px #ff476659}
+:root:not([data-theme=day]) .verdict[data-risk="высокий"]{box-shadow:0 -8px 26px -12px #ff4766b3}
+:root:not([data-theme=day]) .verdict[data-risk="высокий"] .grade{text-shadow:0 0 14px #ff4766b3;box-shadow:0 0 28px #ff476640}
+
+/* Кнопка запуска и ползунок. */
+:root:not([data-theme=day]) #play,
+:root:not([data-theme=day]) .tmTransport .btn.primary{box-shadow:inset 0 1px 0 #ffffff59,0 0 20px #ffb02e73}
+:root:not([data-theme=day]) #time::-webkit-slider-thumb,
+:root:not([data-theme=day]) .tmRail input::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--halo),0 0 14px var(--accent)}
+
+/* Окно Streamlit. */
+.traceBrand b,.st-key-traceNav label[data-baseweb=radio]:has(input:checked){color:#ffb02e}
+.st-key-traceNav label[data-baseweb=radio]:after{background:#ffb02e;box-shadow:0 0 12px #ffb02ea6}
+.st-key-traceLanding button[kind=primary]{background:#ffb02e;border-color:#ffd089;box-shadow:0 0 30px #ffb02e66}
+.st-key-traceLanding button[kind=primary]:hover{background:#ffc256;box-shadow:0 0 42px #ffb02e8c}
+[data-testid=stPlotlyChart] .points path[style*="255, 71, 102"]{filter:drop-shadow(0 0 7px #ff4766)}
+
+@media(hover:hover){
+ :root:not([data-theme=day]) #play:hover{box-shadow:inset 0 1px 0 #ffffff59,0 0 32px #ffb02ea6}
+}
+@media(forced-colors:active){
+ :root:not([data-theme=day]) .plot .js-line{filter:none}
+}

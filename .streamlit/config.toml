@@ -11,5 +11,5 @@ gatherUsageStats = false
 base = "dark"
 backgroundColor = "#0c1313"
 secondaryBackgroundColor = "#132522"
-primaryColor = "#ffbf77"
+primaryColor = "#ffb02e"
 textColor = "#faf6e8"
