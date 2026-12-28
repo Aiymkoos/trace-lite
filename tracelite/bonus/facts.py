@@ -72,7 +72,7 @@ def collect_facts(analysis, account):
     sender_counts = {came["sender_account"].nunique()}
     for case in shown_cases:
         sender_counts.add(len({step["sender"] for step in case["steps"] if step["receiver"] == account}))
-    return Facts("\n".join(lines), account, operations, accounts | {account}, risks, roles,
+    return Facts("\n".join(lines), account, in_full("; ".join(row["reasons"])), operations, accounts | {account}, risks, roles,
                  {round(x, 2) for x in received | set(top_senders.values())},
                  {round(x, 2) for x in sent | set(top_receivers.values())},
                  top_senders, top_receivers, sender_counts)
@@ -149,7 +149,13 @@ FULL_REASONS = [
     (r"Участник круга из (\d+ перевод\w*): отправил", r"Участник круга из \1: сам отправил"),
     (r"собранные с (\d+ счет\w*)", r"которые сборщик до этого собрал с \1"),
     (r"Счёту отправителя всего (\d+ \w+)", r"В день перевода счёту отправителя было всего \1"),
+    (r"(?:^|(?<=; ))Перевод (\S+)\. (.)", lambda found: f"В операции {found[1]} {found[2].lower()}"),
 ]
+
+
+def case_title(case):
+    """В названии дела «этот счёт» всегда отправитель, а объяснять могут счёт получателя."""
+    return case["title"].replace("обычной для этого счёта", "обычной для отправителя")
 
 
 def in_full(reasons):
@@ -202,7 +208,7 @@ def turnover(case, account):
 
 def case_facts(case, account):
     steps = case["steps"]
-    lines = [f"Дело {case['id']}: {case['title']}. Оценка дела {case['score']}. В деле {transfers(len(steps))} "
+    lines = [f"Дело {case['id']}: {case_title(case)}. Оценка дела {case['score']}. В деле {transfers(len(steps))} "
              f"и {count(len(case['accounts']), 'счёт', 'счёта', 'счетов')}. Роль счёта в деле: {case['roles'][account]}."]
     got, gave = turnover(case, account)
     if got and gave:
@@ -249,7 +255,7 @@ def template_text(analysis, account):
              "Почему: " + "; ".join(row["reasons"]) + "."]
     cases = cases_with(analysis, account)
     if cases:
-        listed = "; ".join(f"{case['id']} «{case['title']}»" for case in cases[:c.AI_MAX_CASES])
+        listed = "; ".join(f"{case['id']} «{case_title(case)}»" for case in cases[:c.AI_MAX_CASES])
         parts.append(f"Счёт есть в {count(len(cases), 'деле', 'делах', 'делах')}: {listed}.")
     tx = account_transactions(analysis, account)
     top = first_operation(analysis, account, tx)

@@ -1,10 +1,13 @@
 """Граф соседей: цвет по риску и читаемые подписи. Длительность дела словами."""
+import os
 from datetime import datetime, timedelta
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from ui import backend, panels
+
+os.environ["TRACE_AI_URL"] = "http://127.0.0.1:9"   # тесты не должны загружать настоящую модель в память
 
 RED, YELLOW = panels.GROUPS["высокий"][1], panels.GROUPS["средний"][1]
 
@@ -102,22 +105,69 @@ def test_durations_of_long_cases_on_the_screen(result):
     assert shown["D07"] == "1 д 6 ч" and shown["D08"] == "1 д 6 ч" and shown["D05"] == "1 ч 20 мин"
 
 
-def test_question_goes_to_ask_and_the_topic_is_visible(monkeypatch):
-    calls = []
-
-    def fake_ask(result, account, question):
-        calls.append((account, question))
-        return backend.api.Answer("Деньги ушли на ACC0148.", "model", "Тему вопроса определил ИИ",
-                                  "Тема вопроса: куда деньги.", account, [])
-
-    monkeypatch.setattr(panels.api, "ask", fake_ask)
+def open_case():
     app = AppTest.from_file("app.py", default_timeout=45).run()
     app.button[0].click().run()
     app.radio[0].set_value("case").run()
+    assert not app.exception
+    return app
+
+
+def press(app, label):
+    next(b for b in app.button if b.label == label).click().run()
+    assert not app.exception
+
+
+def fake(calls, source="model", note="Тема вопроса: куда деньги."):
+    def answer(result, account, question=""):
+        calls.append((account, question))
+        return backend.api.Answer("Ответ ИИ.", source, "Подпись ответа", note, account, [])
+    return answer
+
+
+def test_question_goes_to_ask_and_the_topic_is_visible(monkeypatch):
+    calls = []
+    monkeypatch.setattr(panels.api, "ask", fake(calls))
+    app = open_case()
     assert app.radio[-1].value == 1 and app.get("plotly_chart")     # граф на 1 переход виден сразу
-    next(b for b in app.button if b.label == "Спросить").click().run()
+    press(app, "Спросить")
     assert not calls and any("Напишите вопрос" in i.value for i in app.info)
     app.text_input[0].set_value("Куда ушли деньги?")
-    next(b for b in app.button if b.label == "Спросить").click().run()
-    assert not app.exception and calls == [("ACC0158", "Куда ушли деньги?")]
+    press(app, "Спросить")
+    assert calls == [("ACC0158", "Куда ушли деньги?")]
     assert any(c.value == "Тема вопроса: куда деньги." for c in app.caption)
+
+
+def test_wrong_topic_is_corrected_without_ai(monkeypatch):
+    calls = []
+    monkeypatch.setattr(panels.api, "ask", fake(calls))
+    app = open_case()
+    assert not any("Выберите тему" in s.label for s in app.selectbox)   # пока ничего не спросили, выбирать нечего
+    app.text_input[0].set_value("что с ним было ночью")
+    press(app, "Спросить")
+    next(s for s in app.selectbox if "Выберите тему" in s.label).select("Ночь").run()
+    assert not app.exception and len(calls) == 1
+    assert any("Ночью" in t.value for t in app.text) and any(c.value == "Тема вопроса: ночь." for c in app.caption)
+
+
+def test_ready_questions_do_not_need_ai(monkeypatch):
+    monkeypatch.setattr(panels.api, "ask", None)
+    monkeypatch.setattr(panels.api, "explain", None)
+    app = open_case()
+    pills = app.get("button_group")[0]
+    assert len(pills.options) == len(backend.api.READY_QUESTIONS)
+    for question, topic in backend.api.READY_QUESTIONS.items():
+        app.get("button_group")[0].set_value([question]).run()
+        assert not app.exception
+        assert any(c.value == f"Тема вопроса: {topic}." for c in app.caption), question
+        assert app.session_state.answer.account == "ACC0158"
+
+
+def test_model_answer_is_kept_and_template_is_not(monkeypatch):
+    for source, times in (("model", 1), ("template", 2)):
+        calls = []
+        monkeypatch.setattr(panels.api, "explain", fake(calls, source))
+        app = open_case()
+        press(app, "Объясни этот счёт")
+        press(app, "Объясни этот счёт")
+        assert len(calls) == times, source

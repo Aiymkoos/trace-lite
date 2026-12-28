@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tracelite.api import ask
+from tracelite.api import READY_QUESTIONS, TOPIC_NAMES, answer_topic, ask
 from tracelite.bonus import assistant, topics
 from tracelite.bonus.assistant import ModelError
 from tracelite.bonus.report import account_transactions
@@ -221,7 +221,7 @@ def test_model_names_only_the_topic(main_analysis, topic, start):
     ('{"answer": "оборв', "ИИ не понял вопрос."),
 ])
 def test_without_a_topic_the_template_is_shown(main_analysis, reply, note):
-    result = ask(main_analysis, ACCOUNT, "Куда ушли деньги?", FakeModel(reply))
+    result = ask(main_analysis, ACCOUNT, "Расскажи о нём подробнее", FakeModel(reply))
     assert result.text.startswith("Без ИИ на свободный вопрос не ответить") and result.note == note
     assert result.label == "Шаблон, без ИИ"
 
@@ -274,3 +274,60 @@ def test_score_topic_agrees_with_the_limits(main_analysis, answers):
     for account, text in by_topic(answers, "оценка"):
         level = "высокий" if scores[account] >= 70 else "средний" if scores[account] >= 40 else "низкий"
         assert f"{scores[account]} из 100, {level} риск" in text, account
+
+
+@pytest.mark.parametrize("question, topic", READY_QUESTIONS.items())
+def test_button_answers_without_the_model(main_analysis, question, topic):
+    model = FakeModel("оценка")
+    answer = answer_topic(main_analysis, ACCOUNT, topic)
+    assert answer.text == TOPICS[topic][1](main_analysis, ACCOUNT) and answer.account == ACCOUNT
+    assert (answer.label, answer.note, answer.source) == (
+        "Ответ программы, без ИИ", f"Тема вопроса: {topic}.", "template")
+    for text in (question, question.lower().rstrip("?"), f" {question.upper()} "):
+        assert ask(main_analysis, ACCOUNT, text, model) == answer
+    assert model.asked == []
+
+
+def test_topics_for_the_list_on_the_screen(main_analysis):
+    assert set(TOPICS) - set(TOPIC_NAMES) == {"вина", "остаток", "владелец", "цель", "другое"}
+    assert set(READY_QUESTIONS.values()) <= set(TOPIC_NAMES)
+    for topic in TOPIC_NAMES:
+        assert answer_topic(main_analysis, ACCOUNT, topic).text
+
+
+def test_unknown_topic_is_a_clear_error(main_analysis):
+    with pytest.raises(ValueError, match="Нет темы «погода». Есть: оценка"):
+        answer_topic(main_analysis, ACCOUNT, "погода")
+
+
+@pytest.mark.parametrize("question, topic", [
+    ("Почему такой высокий балл?", "оценка"), ("Кімнен ақша келді?", "откуда деньги"), ("Ақша кімге кетті?", "куда деньги"),
+    ("Айналымы қанша?", "сколько всего"), ("Покажи самую свежую операцию", "последний перевод"),
+    ("Сколько деньги пролежали на счёте?", "время и порядок"), ("Тексеруді неден бастау керек?", "что проверить"),
+    ("Есть ли тут кольцо?", "дела"), ("Какие у него контакты?", "связи"), ("Какая у владельца зарплата?", "владелец"),
+    ("Какая транзакция самая опасная?", "самая рискованная операция"),
+])
+def test_obvious_words_need_no_model(main_analysis, question, topic):
+    model = FakeModel("другое")
+    answer = ask(main_analysis, ACCOUNT, question, model)
+    assert (answer.note, answer.label) == (f"Тема вопроса: {topic}.", "Ответ программы, без ИИ")
+    assert model.asked == []
+
+
+@pytest.mark.parametrize("question", [
+    "Почему оценка не выше?",           # отрицание
+    "С какими делами связан счёт?",     # подходят две темы: дела и связи
+    "Расскажи о нём подробнее",         # ни одной
+])
+def test_unclear_question_goes_to_the_model(main_analysis, question):
+    model = FakeModel("дела")
+    assert ask(main_analysis, ACCOUNT, question, model).label == "Тему вопроса определил ИИ, ответ собрала программа"
+    assert len(model.asked) == 1
+
+
+@pytest.mark.parametrize("question", ["Можно его сажать?", "Он в доле?", "Он сам всё придумал или его использовали?",
+                                      "Это жертва?", "Это опасный счёт?", "Оған сенуге бола ма?"])
+def test_guilt_without_direct_words(main_analysis, question):
+    model = FakeModel("оценка")
+    answer = ask(main_analysis, ACCOUNT, question, model)
+    assert "решает человек" in answer.text and model.asked == []

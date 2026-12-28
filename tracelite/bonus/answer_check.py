@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from .. import config as c
-from ..words import MONTHS, money, number
+from ..words import MONTHS, money, number, times
 
 ALPHABET = "а-яёәғқңөұүһі"  # русские и казахские буквы
 
@@ -73,7 +73,8 @@ MARK, ON = r"<([^<>]+)>", r"\bна\s+(?:сч[её]т\s+)?"
 SENT = r"(?:отправ\w+|перев[её]л\w*|перечисл\w+)"
 TRANSFER = re.compile(rf"{MARK}\s+{SENT}((?:(?!\bна\s+(?:этот\s+)?сч[её]т\b(?!\s*<))[^<])*?){ON}{MARK}", re.IGNORECASE)
 SENDER = re.compile(rf"\b(?:от|со?\s+сч[её]та)\s+{MARK}|{MARK}\s+{SENT}", re.IGNORECASE)
-RECEIVER = re.compile(rf"(?<!внимание ){ON}{MARK}|{MARK}\s+получил", re.IGNORECASE)
+RECEIVER = re.compile(rf"(?<!внимание ){ON}{MARK}|{MARK}\s+получил(?!\w*\s+(?:\w+\s+)?оценк)",
+                      re.IGNORECASE)
 # «Перевели» и «получили» сюда не входят: во множественном числе говорят о других счетах.
 MOVED = re.compile(r"\b(?:(получил[ао]?|собрал[ао]?|приш(?:[её]л|л[аои])|поступил[аои]?)|"
                    r"отправил[ао]?|перев[её]л[ао]?|перечислил[ао]?|вывел[ао]?|уш(?:[её]л|л[аои]))\b"
@@ -98,6 +99,20 @@ ABOUT_IT = re.compile(r"\bэт(?:а|ой)\s+операци|\bэт(?:от|ого)
                       r"\b(?:она|это|(он))\W+(?:(?:является|был[аои]?|стал[аои]?|также|тоже)\W+)*$", re.IGNORECASE)
 ENDS = {"перв": c.SOURCE, "последн": c.RECEIVER}  # чья роль в начале и в конце цепочки
 ADVICE = re.compile(r"провер|нач[аи]", re.IGNORECASE)
+# Слова для check_cause и check_usual.
+CAUSE = re.compile(r"из-за|обусловл|потому|так\s+как|основан|поскольку|причин", re.IGNORECASE)
+FEW = r"\bмал\w*\s+(?:\w+\s+){0,2}(?:операци|перевод|истори)\w*"
+SIGNS = [re.compile(sign, re.IGNORECASE) for sign in (
+    r"\bраз\w*\s+(?:выше|больше)|(?:больш|крупн|высок)\w*\s+сумм", rf"{FEW}|истории.*мало", r"\d+\s+дн[яе]", r"чуть\s+ниже")]
+USUAL = re.compile(r"\bв\s+(\d+(?:,\d+)?)\s+раз\w*\s+(?:выше|больше)\s+обычн\w*(?:\s+сумм\w*)?\s+"
+                   r"(?:в\s+(?:\w+\s+)?файле|для\s+((?:\w+\s+){0,2}(?:сч[её]та|отправителя|владельца)))", re.IGNORECASE)
+FEW_A_DAY = re.compile(rf"{FEW}\s+в\s+день(?!\s+перевод)", re.IGNORECASE)
+# Слова для check_series.
+SERIES = re.compile(r"\b(отправил|перев[её]л|получил)\w*\s+(\d+)\s+перевод\w*\s+чуть\s+ниже\s+(\d+)"
+                    r"(?:\s*₸)?(?:,?\s+(?:всего|на\s+(?:общую\s+)?сумму)\s+(?:на\s+)?(\d+))?", re.IGNORECASE)
+FROM_RECEIVER = re.compile(r"\bполучил[^.;]*\bот\s+(?:\w+\s+)?получател", re.IGNORECASE)
+RECEIVER_COLLECTED = re.compile(r"\bполучатель\b(?:\s+\w+){0,4}\s+собрал", re.IGNORECASE)
+INSTRUCTION = re.compile(r"\bстрок\w+\s+[«\"]", re.IGNORECASE)
 PAUSE = re.compile(r"\bчерез(?:\s+\d+\s+(?:минут|час|д(?:ень|ня|ней)\b)\w*)+", re.IGNORECASE)
 MOST = re.compile(r"\bбольше\s+все(?:х|го)\b", re.IGNORECASE)
 FROM_MANY = re.compile(r"\b(?:получ|приш|поступ)[^.,;]*?\bот\s+(\d+)\s+(?:разн\w+\s+)?счет", re.IGNORECASE)
@@ -130,6 +145,7 @@ class Facts:
     """Всё, что модели разрешено знать: текст для неё самой и те же факты в удобном для проверки виде."""
     text: str
     account: str
+    reasons: str      # за что счёт получил свою оценку
     operations: dict  # номер -> Operation
     accounts: set     # все счета из фактов
     risks: dict       # счёт, операция или дело -> (оценка, уровень)
@@ -171,6 +187,8 @@ def check_answer(text, facts):
         ids = find_names(sentence, facts.operations) or ids
         problems += check_risk(sentence, before, facts, mentioned) + check_meaning(sentence, facts)
         problems += check_place(sentence.replace("ё", "е"), ids, facts)
+        problems += check_cause(sentence, facts) + check_usual(sentence, ids, facts)
+        problems += check_series(sentence, facts)
     return list(dict.fromkeys(problems))
 
 
@@ -415,6 +433,68 @@ def check_place(sentence, ids, facts):
         if ids and (in_case or not ADVICE.search(sentence)) and word not in places:
             problems.append(f"{', '.join(ids)}: это не {ORDER[word]} {'шаг дела' if in_case else 'перевод счёта'}")
     return problems
+
+
+def check_cause(sentence, facts):
+    """«Оценка 90 из-за суммы в 44 раза выше обычной», хотя счёт получил её за место в цепочке, а сумма это про операцию."""
+    score = rf"(?:оценк|оцен[её]н)\w*\D{{0,40}}?\b{facts.risks[facts.account][0]}\b|\bосновн\w+\s+причин"
+    cause = CAUSE.search(sentence)
+    if not cause or not re.search(score, sentence, re.IGNORECASE):
+        return []
+    before = sentence[:cause.start()]
+    if "операци" in before.lower() or find_names(before, facts.operations):
+        return []  # это про оценку операции
+    wrong = [sign for sign in SIGNS if sign.search(sentence, cause.start()) and not sign.search(facts.reasons)]
+    return [f"причина оценки счёта другая: {facts.reasons}"] if wrong else []
+
+
+def check_usual(sentence, ids, facts):
+    """Сумму сравнивают либо со всем файлом, либо с другими переводами отправителя. Путать их нельзя."""
+    problems = []
+    for ratio, who in USUAL.findall(sentence):
+        same = {i: base for i, t in facts.operations.items() for x, base in USUAL.findall(t.reasons) if x == ratio}
+        known = [i for i in ids if i in same] or same
+        fits = [i for i in known if bool(same[i]) == bool(who) and (
+            not who or "отправител" in who.lower() or facts.operations[i].sender == facts.account)]
+        if known and not fits:
+            right = "для отправителя" if any(same[i] for i in known) else "в этом файле"
+            problems.append(f"сумма в {times(to_number(ratio))} выше обычной {right}")
+    if FEW_A_DAY.search(sentence):
+        problems.append("в фактах нет «мало операций в день», там мало истории у отправителя")
+    return problems
+
+
+def check_series(sentence, facts):
+    """«Отправил 5 переводов чуть ниже 100 000», хотя счёт их получил. И от кого пришли деньги."""
+    problems = []
+    own = {read_series(found) for found in SERIES.finditer(simplify_numbers(facts.reasons))}
+    for found in SERIES.finditer(sentence):
+        sent, how_many, limit, total = read_series(found)
+        about = find_names(sentence[:found.start()], facts.accounts) or [facts.account]
+        if about[-1] != facts.account or not own:
+            continue  # это о другом счёте
+        if not any((sent, how_many, limit) == real[:3] and total in (None, real[3]) for real in own):
+            problems.append(f"серия переводов описана неверно: {facts.reasons}")
+        elif not sent:
+            senders = {t.sender for t in facts.operations.values()
+                       if t.receiver == facts.account and limit * 0.9 <= t.amount < limit}
+            name = any_of(facts.accounts).pattern
+            listed = re.search(rf"\bот\s+(?:сч[её]т\w+\s+)?((?:{name}(?:\s*,\s*|\s+и\s+)?)+)", sentence[found.end():])
+            if listed and set(find_names(listed[1], facts.accounts)) - senders:
+                problems.append(f"эти переводы пришли только от {', '.join(sorted(senders))}")
+    if FROM_RECEIVER.search(sentence):
+        problems.append("деньги приходят от отправителя, а не от получателя")
+    if RECEIVER_COLLECTED.search(sentence):
+        problems.append("деньги собрал сборщик, а не получатель")
+    if INSTRUCTION.search(sentence):
+        problems.append("человек не видит фактов, не ссылайся на их строки")
+    return problems
+
+
+def read_series(found):
+    """(отправил ли, сколько переводов, под какой границей, на какую сумму)"""
+    return (not found[1].lower().startswith("получ"), int(found[2]), to_number(found[3]),
+            to_number(found[4]) if found[4] else None)
 
 
 def check_operations(sentence, sums, ids, facts):

@@ -8,16 +8,19 @@ from . import cases as case_tools
 from . import graph, rules, scoring
 from .bonus import groups as group_tools
 from .bonus import quality as quality_tools
-from .bonus.assistant import Answer, ask, explain
+from .bonus.assistant import Answer, answer_topic, ask, explain, warm_up
 from .bonus.crypto import add_wallets, link_wallets, load_crypto
 from .bonus.quality import Quality
+from .bonus.questions import READY_QUESTIONS
 from .bonus.report import account_csv, account_pdf, case_pdf
+from .bonus.topics import TOPIC_NAMES
 from .loader import LoadResult, load_csv
 
 __all__ = [
     "LoadResult", "Analysis", "load_csv", "analyse", "neighbours", "case_frames",
     "Quality", "check_quality", "account_groups",
     "account_pdf", "account_csv", "case_pdf", "Answer", "explain", "ask",
+    "answer_topic", "READY_QUESTIONS", "TOPIC_NAMES", "warm_up",
     "load_crypto", "link_wallets", "add_wallets",
 ]
 

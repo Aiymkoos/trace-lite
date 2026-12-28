@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from tracelite import config as c
-from tracelite.api import ask, explain
+from tracelite.api import ask, explain, warm_up
 from tracelite.bonus import assistant
 from tracelite.bonus.answer_check import check_answer, read_all
 from tracelite.bonus.assistant import ModelError, read_answer
@@ -292,6 +292,71 @@ def test_place_of_the_operation_from_the_previous_sentence(main_analysis, accoun
     assert problem in problems if problem else problems == ""
 
 
+FIRST = {"ACC0193": " Начать с операции T000622, где ACC0193 отправил 444 900 ₸ на ACC0073. ",
+         "ACC0126": " Начать с операции T000319, где ACC0126 отправил 273 600 ₸ на ACC0105. ",
+         "ACC0141": " Начать с операции T000554, где ACC0141 отправил 646 000 ₸ на ACC0023. ",
+         "ACC0047": " Начать с операции T000365, где ACC0047 отправил 284 000 ₸ на ACC0208. ",
+         "ACC0007": " Начать с операции T000755, где ACC0188 отправил 214 000 ₸ на ACC0007. "}
+CAUSE, USUAL, FEW = "причина оценки счёта другая", "выше обычной", "мало операций в день"
+
+
+@pytest.mark.parametrize("account, text, problem", [
+    # Счёт получил оценку за место в цепочке. Большая сумма это причина оценки операции.
+    ("ACC0193", "Оценка 90 обусловлена суммой в 44 раза выше обычной.", CAUSE),
+    ("ACC0193", "Счёт ACC0193 получил оценку 90 из 100, потому что сумма в 44 раза выше обычной в этом файле.", CAUSE),
+    ("ACC0193", "Счёт получил оценку 90 из 100 из-за крупной суммы.", CAUSE),
+    ("ACC0193", "Оценка счёта 90 из 100, так как у отправителя мало истории.", CAUSE),
+    ("ACC0193", "Основная причина в том, что счёту отправителя было всего 8 дней.", CAUSE),
+    ("ACC0193", "Счёт ACC0193 получил оценку 90 из 100, потому что он посредник в цепочке из 4 переводов.", None),
+    ("ACC0193", "Её стоит проверить первой, потому что сумма в 44 раза выше обычной в этом файле.", None),
+    ("ACC0193", "У операции T000622 оценка 100, потому что сумма в 44 раза выше обычной в этом файле.", None),
+    ("ACC0047", "Счёт получил оценку 72 из 100, потому что сумма в 35 раз выше обычной для отправителя.", None),
+    # В правилах два сравнения: с обычной суммой во всём файле и с обычной суммой отправителя.
+    ("ACC0141", "Сумма в 65 раз выше обычной для счёта.", USUAL),
+    ("ACC0141", "Сумма в 65 раз выше обычной для этого отправителя.", USUAL),
+    ("ACC0141", "Сумма в 65 раз выше обычной в этом файле.", None),
+    ("ACC0141", "Сумма в 65 раз выше обычной.", None),
+    ("ACC0047", "Сумма в 35 раз выше обычной в этом файле.", USUAL),
+    ("ACC0047", "Сумма в 35 раз выше обычной для отправителя.", None),
+    ("ACC0047", "Сумма в 35 раз выше обычной для этого счёта.", None),  # он и есть отправитель
+    ("ACC0007", "Сумма в 7,1 раза выше обычной для этого счёта.", USUAL),  # отправил другой счёт
+    ("ACC0007", "Сумма в 7,1 раза выше обычной для отправителя.", None),
+    # «Мало истории» это мало прошлых переводов, а не мало переводов за день.
+    ("ACC0126", "У отправителя мало операций в день.", FEW),
+    ("ACC0126", "У отправителя мало переводов в день.", FEW),
+    ("ACC0126", "У отправителя мало истории в день перевода.", None),
+    ("ACC0126", "У отправителя мало операций.", None),
+    # «Получил оценку» это не «получил деньги»: раньше такой ответ отклонялся зря.
+    ("ACC0047", "Счёт ACC0047 получил оценку 72 из 100, потому что в операции T000365 "
+                "сумма в 35 раз выше обычной для отправителя.", None),
+])
+def test_reason_of_the_score_and_usual_sum(main_analysis, account, text, problem):
+    for whole in (FIRST[account] + text, text + FIRST[account]):
+        problems = "; ".join(check_answer(whole, collect_facts(main_analysis, account)))
+        assert problem in problems if problem else problems == ""
+
+
+@pytest.mark.parametrize("account, text, problem", [
+    # Четыре первых ответа модель написала на самом деле, и проверка их пропустила.
+    ("ACC0090", "Счёт отправил 5 переводов чуть ниже 100 000 ₸, всего 498 600 ₸ (T000396).", "описана неверно"),
+    ("ACC0199", "Счёт получил 5 переводов чуть ниже 50 000 ₸ от ACC0090, ACC0131 и ACC0098 (T000653).", "только от ACC0090"),
+    ("ACC0205", "Счёт получил 6 переводов чуть ниже 50 000 ₸ от одного получателя ACC0210 (T000142).", "от отправителя"),
+    ("ACC0105", "Получатель в деле D08 собрал деньги с 11 счетов (T000319).", "собрал сборщик"),
+    ("ACC0205", "В T000142 указано то же, что в строке «Причины».", "не ссылайся"),
+    ("ACC0090", "Счёт получил 5 переводов чуть ниже 50 000 ₸ (T000653).", "описана неверно"),
+    ("ACC0090", "Счёт отправил 5 переводов чуть ниже 50 000 ₸, всего 498 600 ₸ (T000653).", "описана неверно"),
+    ("ACC0090", "Счёт отправил 5 переводов чуть ниже 50 000 ₸, всего 248 100 ₸ (T000653).", None),
+    ("ACC0090", "Счёт получил 5 переводов чуть ниже 100 000 ₸, всего 498 600 ₸ (T000396).", None),
+    ("ACC0090", "ACC0080 отправил 5 переводов чуть ниже 100 000 ₸ на ACC0090 (T000396).", None),
+    ("ACC0199", "Счёт получил 5 переводов чуть ниже 50 000 ₸ от ACC0090 (T000653).", None),
+    ("ACC0205", "Счёт получил 6 переводов чуть ниже 50 000 ₸ от отправителя ACC0210 (T000142).", None),
+    ("ACC0105", "Получил 273 600 ₸, которые сборщик до этого собрал с 11 счетов (T000319).", None),
+])
+def test_series_and_who_collected(main_analysis, account, text, problem):
+    problems = "; ".join(check_answer(text, collect_facts(main_analysis, account)))
+    assert problem in problems if problem else problems == ""
+
+
 def test_place_of_every_step(main_analysis):
     """Верное место проходит у каждой операции дела, а чужое нет."""
     words = ["первым", "вторым", "третьим", "четвёртым", "пятым", "шестым", "седьмым", "восьмым", "девятым"]
@@ -381,7 +446,7 @@ def test_unavailable_model_gives_the_template(main_analysis, monkeypatch):
     monkeypatch.setenv("TRACE_AI_TIMEOUT", "0.2")
     result = explain(main_analysis, ACCOUNT)
     assert result.source == "template" and result.note == "ИИ не запущен."
-    result = ask(main_analysis, ACCOUNT, "Куда ушли деньги?")
+    result = ask(main_analysis, ACCOUNT, "Расскажи о нём подробнее")
     assert result.source == "template" and result.text.startswith("Без ИИ на свободный вопрос не ответить")
 
 
@@ -478,7 +543,7 @@ def test_request_to_ollama(main_analysis, ollama_double):
 
 def test_topic_request_to_ollama(main_analysis, ollama_double):
     ollama_double["reply"] = json.dumps({"message": {"content": json.dumps({"answer": "ночь"})}})
-    assert ask(main_analysis, ACCOUNT, "Что было ночью?").note == "Тема вопроса: ночь."
+    assert ask(main_analysis, ACCOUNT, "Что было, пока все спали?").note == "Тема вопроса: ночь."
     assert "ночь" in ollama_double["body"]["format"]["properties"]["answer"]["enum"]
 
 
@@ -495,6 +560,59 @@ def test_memory_is_freed_from_time_to_time(ollama_double, monkeypatch):
         assistant.ask_ollama([{"content": "Факты"}])
         kept.append(ollama_double["body"]["keep_alive"])
     assert [number for number, keep in enumerate(kept, start=1) if keep == 0] == [c.AI_UNLOAD_EVERY, 2 * c.AI_UNLOAD_EVERY]
+
+
+@pytest.fixture
+def cold(monkeypatch):
+    """Как после запуска программы: модель ещё не грели."""
+    monkeypatch.setitem(assistant.WARM, "until", 0.0)
+    monkeypatch.setattr(assistant, "REQUESTS", itertools.count(1))
+
+
+def wait_for_warm_up():
+    for thread in threading.enumerate():
+        if getattr(thread, "_target", None) is assistant.read_rules:
+            thread.join(timeout=20)
+
+
+def test_warm_up_reads_the_rules_once(ollama_double, cold, monkeypatch):
+    sent, real = [], assistant.ask_ollama
+    monkeypatch.setattr(assistant, "ask_ollama", lambda *args, **more: (real(*args, **more), sent.append(ollama_double["body"])))
+    for _ in range(3):
+        warm_up()
+    wait_for_warm_up()
+    warm_up()
+    wait_for_warm_up()
+    assert [body["messages"][0]["content"] for body in sent] == [assistant.TOPIC_RULES, assistant.RULES]
+    assert all(body["keep_alive"] == "30m" and body["options"]["num_predict"] == 1 for body in sent)
+    assert next(assistant.REQUESTS) == 1  # прогрев не приближает выгрузку модели
+
+
+def test_warm_up_begins_like_a_real_request(main_analysis, ollama_double, cold):
+    """Прочитанное заранее пригодится, только если настоящий запрос начинается так же и с теми же настройками."""
+    assistant.read_rules()
+    warm = ollama_double["body"]
+    explain(main_analysis, ACCOUNT)
+    real = ollama_double["body"]
+    assert real["messages"][0] == warm["messages"][0]
+    assert real["messages"][1]["content"].startswith(warm["messages"][1]["content"])
+    assert real["options"]["num_ctx"] == warm["options"]["num_ctx"]
+
+
+def test_warm_up_is_possible_again_after_the_memory_is_freed(ollama_double, cold):
+    assistant.read_rules()
+    assert assistant.WARM["until"] > time.monotonic()
+    for _ in range(c.AI_UNLOAD_EVERY):
+        assistant.ask_ollama([{"content": "Факты"}])
+    assert ollama_double["body"]["keep_alive"] == 0 and assistant.WARM["until"] == 0
+
+
+def test_warm_up_without_ollama_is_quiet(cold, monkeypatch, capfd):
+    monkeypatch.setenv("TRACE_AI_URL", "http://127.0.0.1:9")
+    start = time.monotonic()
+    assert warm_up() is None and time.monotonic() - start < 1
+    wait_for_warm_up()
+    assert capfd.readouterr() == ("", "")
 
 
 def test_second_attempt_is_not_a_copy_of_the_first(ollama_double):

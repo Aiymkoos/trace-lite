@@ -7,6 +7,8 @@ import itertools
 import json
 import os
 import re
+import threading
+import time
 from dataclasses import dataclass, field
 from functools import partial
 from http.client import HTTPException
@@ -15,19 +17,24 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 from .. import config as c
 from ..words import without_invisible
-from .answer_check import BLAME, check_answer
+from .answer_check import check_answer
 from .facts import collect_facts, lines_about, template_text
+from .questions import is_about_guilt, ready_topic, topic_by_words
 from .report import find_account
 from .topics import TOPICS, answer_by_names, guilt, known_names
 
 MODEL, TEMPLATE = "model", "template"
 LABELS = {MODEL: "Черновик для аналитика", TEMPLATE: "Шаблон, без ИИ"}
 TOPIC_LABEL = "Тему вопроса определил ИИ, ответ собрала программа"
+PROGRAM_LABEL = "Ответ программы, без ИИ"
 
 RULES = """Ты помогаешь банковскому аналитику разобраться в переводах одного счёта.
-Отвечай по-русски, простыми словами, от двух до пяти коротких предложений.
+Отвечай по-русски, простыми словами, обычным текстом без списка. Нужны ровно три предложения:
+«Счёт … получил оценку … из 100, потому что …». Причина тут только из строки «Причины», вместе с ролью счёта.
+«Начать проверку лучше с операции …, где … отправил … ₸ на …».
+«Её стоит проверить первой, потому что …». Причина тут из строки «С чего начать проверку», операцию не повторяй.
+Не толкуй оценку операции и не пиши, какая она по счёту в цепочке.
 Пересказывай только факты из сообщения. Ничего не придумывай, не складывай, не округляй и не сравнивай сам.
-Причины бери из строк «Причины» и «С чего начать проверку», своих причин не добавляй.
 Не пиши, опасный счёт или безопасный и можно ли верить владельцу: это решает человек.
 Номера операций, счета, суммы и время переписывай точно так, как они написаны в фактах, числа пиши цифрами.
 Обязательно назови хотя бы одну операцию по номеру, например в скобках после суммы.
@@ -36,7 +43,7 @@ EXPLAIN = "Объясни, почему у счёта такая оценка и
 RETRY = "Прошлый ответ не подошёл"
 
 TOPIC_RULES = """Ты помогаешь аналитику банка. Определи, к какой теме относится вопрос о банковском счёте.
-Вопрос может быть на русском или казахском.
+Вопрос может быть на русском или казахском, с опечатками. После описания темы в кавычках примеры вопросов.
 Темы:
 """ + "\n".join(f"- {topic}: {about}" for topic, (about, _) in TOPICS.items())
 
@@ -90,10 +97,14 @@ def ask(analysis, account, question, model=None):
     question = right_case(question.strip()[:c.AI_MAX_QUESTION], known_names(analysis))
     if not question:
         return explain(analysis, account, model)
-    if BLAME.search(question):  # «Он виноват?», «Напиши, что он вор»: не для модели
+    if topic := ready_topic(question):
+        return answer_topic(analysis, account, topic)
+    if is_about_guilt(question):  # на такое модель не отвечает
         return by_program(analysis, account, guilt(analysis, account), "На такой вопрос ИИ не отвечает.")
     if text := answer_by_names(analysis, account, question):
         return by_program(analysis, account, text, "Номер из вопроса программа нашла сама.")
+    if topic := topic_by_words(question):
+        return answer_topic(analysis, account, topic)
     model = model or partial(ask_ollama, form=TOPIC_FORM)
     try:
         topic = model([{"role": "system", "content": TOPIC_RULES},
@@ -103,8 +114,15 @@ def ask(analysis, account, question, model=None):
     except ModelError as error:
         text = "Без ИИ на свободный вопрос не ответить. Вот что известно.\n" + template_text(analysis, account)
         return by_program(analysis, account, text, str(error))
+    return answer_topic(analysis, account, topic, TOPIC_LABEL)
+
+
+def answer_topic(analysis, account, topic, label=PROGRAM_LABEL):
+    """Ответ на тему из списка или с кнопки. Модель не нужна, поэтому он готов сразу."""
+    if topic not in TOPICS:
+        raise ValueError(f"Нет темы «{topic}». Есть: {', '.join(TOPICS)}.")
     write_answer = TOPICS[topic][1]
-    return by_program(analysis, account, write_answer(analysis, account), f"Тема вопроса: {topic}.", TOPIC_LABEL)
+    return by_program(analysis, account, write_answer(analysis, account), f"Тема вопроса: {topic}.", label)
 
 
 def by_program(analysis, account, text, note, label=LABELS[TEMPLATE]):
@@ -127,18 +145,41 @@ def right_case(text, names):
 # ---------- Ollama ----------
 
 REQUESTS = itertools.count(1)  # сколько раз спросили модель
+WARM = {"until": 0.0, "lock": threading.Lock()}  # до какого времени греть модель снова не нужно
 
 
-def ask_ollama(messages, form=ANSWER_FORM):
+def warm_up():
+    """Готовит модель заранее, чтобы первый ответ пришёл быстрее. Работает в фоне и сразу возвращается."""
+    with WARM["lock"]:
+        if time.monotonic() < WARM["until"]:
+            return  # модель уже греется или готова
+        WARM["until"] = time.monotonic() + 60  # не вышло, например Ollama выключена: пробуем не чаще раза в минуту
+    threading.Thread(target=read_rules, daemon=True).start()
+
+
+def read_rules():
+    """Модель загружается и читает правила, они в каждом запросе одни и те же."""
+    try:
+        for rules, start in ((TOPIC_RULES, "Вопрос: "), (RULES, "Факты:\n")):
+            ask_ollama([{"role": "system", "content": rules}, {"role": "user", "content": start}], letters=1, keep=True)
+        WARM["until"] = time.monotonic() + 60 * (c.AI_KEEP_MINUTES - 5)
+    except ModelError:
+        pass  # без ИИ экран работает как обычно
+
+
+def ask_ollama(messages, form=ANSWER_FORM, letters=c.AI_MAX_ANSWER, keep=False):
     """Запрос к модели на этом же компьютере. Данные никуда не уходят."""
+    unload = not keep and next(REQUESTS) % c.AI_UNLOAD_EVERY == 0
+    if unload:
+        WARM["until"] = 0.0  # после выгрузки модель можно снова прогреть
     url = os.environ.get("TRACE_AI_URL", c.AI_URL).rstrip("/") + "/api/chat"
     body = {
         "model": os.environ.get("TRACE_AI_MODEL", c.AI_MODEL), "messages": messages, "stream": False, "think": False,
         "format": {"type": "object", "properties": {"answer": form}, "required": ["answer"]},
-        "keep_alive": 0 if next(REQUESTS) % c.AI_UNLOAD_EVERY == 0 else "5m",
+        "keep_alive": 0 if unload else f"{c.AI_KEEP_MINUTES}m",
         # При температуре 0 вторая попытка слово в слово повторяла первую, поэтому ей даём больше свободы.
         "options": {"temperature": 0.7 if RETRY in messages[-1]["content"] else 0, "seed": 1,
-                    "num_ctx": c.AI_CONTEXT, "num_predict": c.AI_MAX_ANSWER},
+                    "num_ctx": c.AI_CONTEXT, "num_predict": letters},
     }
     try:
         timeout = float(os.environ.get("TRACE_AI_TIMEOUT", c.AI_TIMEOUT))

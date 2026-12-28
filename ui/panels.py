@@ -183,35 +183,67 @@ def wallets():
             st.info("В этом файле вероятных связей с делами не найдено.")
 
 
+def say(answer, guessed=False):
+    """Новый ответ на экране. Старый PDF был с прошлым ответом, поэтому его готовят заново."""
+    st.session_state.update(answer=answer, guessed=guessed, pdf=None)
+
+
+def say_topic(result, account, key, topics):
+    """Нажали готовый вопрос или выбрали тему: отвечает программа, ИИ не нужен."""
+    state = st.session_state
+    picked = state[key]
+    if isinstance(picked, list):   # вопрос работает как кнопка: после нажатия снова не выбран
+        state[key], picked = [], picked[0] if picked else None
+    if picked:
+        say(api.answer_topic(result, account, topics[picked]))
+
+
 def assistant(result, account):
     state = st.session_state
+    place = f"{state.revision}_{account}"
+    risky = dict(zip(result.accounts.account, result.accounts.score))[account] >= HIGH_FROM
     st.markdown("#### ИИ-следователь")
-    score = dict(zip(result.accounts.account, result.accounts.score))[account]
-    wait = ("Объяснение пишет ИИ на этом ноутбуке, обычно около 40 секунд, в первый раз до полутора минут." if score >= HIGH_FROM else
-            "Риск счёта не высокий, поэтому объяснение готово сразу, без ИИ.")
-    st.caption(wait + " Ответ на вопрос: около 3 секунд, первый до 15.")
+    if risky:
+        api.warm_up()   # пока человек смотрит на дело, модель загружается в память
+    st.caption("Объяснение пишет ИИ на этом ноутбуке, обычно около 45 секунд." if risky else
+               "Риск счёта не высокий, поэтому объяснение готово сразу, без ИИ.")
     explain = st.button("Объясни этот счёт", icon=":material/auto_awesome:")
-    with st.form("question_" + str(state.revision) + "_" + account):
-        question = st.text_input("Вопрос о счёте", placeholder="Куда ушли деньги?")
+    st.pills("Готовые вопросы, ответ сразу", list(api.READY_QUESTIONS), selection_mode="multi",
+             key="ready_" + place, on_change=say_topic, args=(result, account, "ready_" + place, api.READY_QUESTIONS))
+    with st.form("question_" + place):
+        question = st.text_input("Свой вопрос", placeholder="Куда ушли деньги?")
         submit = st.form_submit_button("Спросить")
     if submit and not question.strip():
         st.info("Напишите вопрос, например: Куда ушли деньги?")
-    elif explain or submit:
+    elif submit:
         with st.spinner("ИИ думает…"):
-            state.answer = api.ask(result, account, question) if submit else api.explain(result, account)
-        state.pdf = None
+            say(api.ask(result, account, question), guessed=True)
+    elif explain:
+        done = state.setdefault("explained", {})
+        answer = done.get(place)
+        if not answer:
+            with st.spinner("ИИ думает…"):
+                answer = api.explain(result, account)
+        if answer.source == "model":   # второй раз ждать не нужно. Шаблон не запоминаем: вдруг ИИ включат позже
+            done[place] = answer
+        say(answer)
     answer = state.answer
-    if answer and answer.account == account:
-        st.subheader(answer.label)
-        st.text(answer.text)
-        if answer.note:
-            st.caption(answer.note)
-        if answer.operations:
-            st.caption("Проверка по операциям")
-            for line in answer.operations:
-                st.text(line)
-        return answer
-    return None
+    if not answer or answer.account != account:
+        return None
+    st.subheader(answer.label)
+    st.text(answer.text)
+    if answer.note:
+        st.caption(answer.note)
+    if state.get("guessed"):
+        topics = {topic.capitalize(): topic for topic in api.TOPIC_NAMES}
+        st.selectbox("Вопрос понят не так? Выберите тему", list(topics), index=None, key="topic_" + place,
+                     placeholder="Тема вопроса", on_change=say_topic,
+                     args=(result, account, "topic_" + place, topics))
+    if answer.operations:
+        st.caption("Проверка по операциям")
+        for line in answer.operations:
+            st.text(line)
+    return answer
 
 
 def dossier(result, case, account, answer):
