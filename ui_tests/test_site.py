@@ -47,7 +47,7 @@ def test_callbacks_and_downloads():
     app.run()
     assert not app.exception
     assert app.radio[0].value == "case"
-    assert app.selectbox[0].value == "ACC0158"
+    assert app.selectbox[0].value == "ACC0148"
     app.radio[-1].set_value(2).run()
     assert not app.exception
     assert app.get("plotly_chart")

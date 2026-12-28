@@ -134,7 +134,7 @@ def test_question_goes_to_ask_and_the_topic_is_visible(monkeypatch):
     assert not calls and any("Напишите вопрос" in i.value for i in app.info)
     app.text_input[0].set_value("Куда ушли деньги?")
     press(app, "Спросить")
-    assert calls == [("ACC0158", "Куда ушли деньги?")]
+    assert calls == [("ACC0148", "Куда ушли деньги?")]
     assert any(c.value == "Тема вопроса: куда деньги." for c in app.caption)
 
 
@@ -160,7 +160,7 @@ def test_ready_questions_do_not_need_ai(monkeypatch):
         app.get("button_group")[0].set_value([question]).run()
         assert not app.exception
         assert any(c.value == f"Тема вопроса: {topic}." for c in app.caption), question
-        assert app.session_state.answer.account == "ACC0158"
+        assert app.session_state.answer.account == "ACC0148"
 
 
 def test_model_answer_is_kept_and_template_is_not(monkeypatch):
@@ -171,3 +171,33 @@ def test_model_answer_is_kept_and_template_is_not(monkeypatch):
         press(app, "Объясни этот счёт")
         press(app, "Объясни этот счёт")
         assert len(calls) == times, source
+
+
+@pytest.mark.parametrize("case_id, account", [("D05", "ACC0148"), ("D07", "ACC0089"), ("D10", "ACC0188")])
+def test_case_opens_with_its_riskiest_account(result, case_id, account):
+    app = open_case()
+    app.session_state["selected"] = case_id
+    app.run()
+    shown = next(s for s in app.selectbox if s.label == "Счёт для подробного разбора").value
+    scores = dict(zip(result.accounts.account, result.accounts.score))
+    assert shown == account and scores[shown] == max(scores[a] for a in result.case(case_id)["accounts"])
+
+
+def test_group_graph_shows_every_account_of_the_group(result):
+    for group in backend.api.account_groups(result):
+        account = group["top_account"]
+        found, network = panels.group_network(result, account)
+        assert found["group_id"] == group["group_id"]
+        assert sorted(n["id"] for n in network["nodes"]) == sorted(group["accounts"])
+        inside = result.tx.sender_account.isin(group["accounts"]) & result.tx.receiver_account.isin(group["accounts"])
+        assert sum(e["count"] for e in network["edges"]) == inside.sum()
+    assert panels.group_network(result, account)[1] == network      # рисунок одинаковый при каждом запуске
+    assert panels.group_network(result, "ACC0109") == (None, None)  # магазин
+
+
+def test_group_is_on_the_screen():
+    app = open_case()
+    app.radio[-1].set_value("group").run()
+    assert not app.exception and app.get("plotly_chart")
+    assert any(m.value.startswith("**Группа ") and "D05" in m.value for m in app.markdown)
+    assert any("не значит «сообщники»" in c.value for c in app.caption)

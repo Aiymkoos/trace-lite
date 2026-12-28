@@ -1,9 +1,11 @@
 """Кнопки Streamlit вызывают готовые функции команды только по запросу аналитика."""
 from html import escape
 
+import networkx as nx
 import plotly.graph_objects as go
 import streamlit as st
 from tracelite.config import HIGH_FROM
+from tracelite.graph import make_edges, make_nodes
 
 from ui import backend, config
 
@@ -117,8 +119,34 @@ def neighbour_figure(network, account):
     return fig
 
 
+def group_network(result, account):
+    """Группа счёта (метод Louvain) и её рисунок. У магазинов группы нет: там платят все подряд."""
+    group = next((g for g in api.account_groups(result) if account in g["accounts"]), None)
+    if group is None:
+        return None, None
+    edges = make_edges(result.tx, group["accounts"])
+    links = nx.Graph()
+    links.add_nodes_from(group["accounts"])
+    links.add_edges_from((e["source"], e["target"]) for e in edges)
+    places = {name: (float(x), float(y)) for name, (x, y) in nx.spring_layout(links, iterations=300, seed=4).items()}
+    return group, {"nodes": make_nodes(result, places, lambda place, _: "top center"), "edges": edges, "hidden": 0}
+
+
+VIEWS = {1: "1 переход", 2: "2 перехода", "group": "Вся группа"}
+
+
 def neighbours(result, account, depth):
-    network = api.neighbours(result, account, depth)
+    if depth == "group":
+        group, network = group_network(result, account)
+        if group is None:
+            st.info("Счёт не входит в группу. Магазины мы в группы не включаем: там платят все подряд.")
+            return
+        st.markdown(f'**Группа {group["group_id"]}: {group["size"]} счетов, с высоким риском {group["high_accounts"]}.** '
+                    + ("Дела: " + ", ".join(group["case_ids"]) + "." if group["case_ids"] else "Дел нет."))
+        st.caption("Эти счета чаще переводят друг другу, чем остальным. Группа не значит «сообщники» "
+                   "и не влияет на оценку.")
+    else:
+        network = api.neighbours(result, account, depth)
     st.plotly_chart(neighbour_figure(network, account), width="stretch", config={"displayModeBar": False})
     st.caption(f"Белая обводка: выбранный счёт {account}. Подписаны его соседи и счета с высоким риском, "
                "остальные номера видны при наведении. Источник не красный: он может быть жертвой.")
@@ -278,7 +306,9 @@ def case_tools():
     left, right = st.columns([2, 3], gap="large")
     with left:
         st.subheader("Счёт в деле " + case["id"] if case else "Счёт из выписки")
-        account = st.selectbox("Счёт для подробного разбора", accounts,
+        scores = dict(zip(result.accounts.account, result.accounts.score))
+        riskiest = max(range(len(accounts)), key=lambda i: scores[accounts[i]])   # с него и начинают проверку
+        account = st.selectbox("Счёт для подробного разбора", accounts, index=riskiest,
                                key=f"detail_{state.revision}_{state.selected}")
         answer = assistant(result, account) if config.ASSISTANT else None
         if config.REPORT:
@@ -287,16 +317,14 @@ def case_tools():
             wallets()
     with right:
         st.subheader("Связи счёта " + account)
-        depth = st.radio("Показать соседей", [1, 2], horizontal=True,
-                         format_func={1: "1 переход", 2: "2 перехода"}.get)
+        depth = st.radio("Показать соседей", list(VIEWS), horizontal=True, format_func=VIEWS.get)
         neighbours(result, account, depth)
 
 
 def account_graph(result, account):
     st.subheader("Связи счёта " + account)
     col, close = st.columns([3, 1])
-    depth = col.radio("Показать соседей", [1, 2], horizontal=True,
-                      format_func={1: "1 переход", 2: "2 перехода"}.get)
+    depth = col.radio("Показать соседей", list(VIEWS), horizontal=True, format_func=VIEWS.get)
     if close.button("Вернуться к делу"):
         st.session_state.neighbour_target = None
         st.rerun()
