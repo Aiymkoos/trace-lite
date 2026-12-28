@@ -21,6 +21,11 @@
     ["review","Центр решений",flags.review,"flag"],
     ["board","Доска расследования",flags.board,"graph"]
   ].filter(m=>m[2]);
+  const HINTS={
+    compare:"Сравните два перевода: у каждого справа причины, почему оценка такая.",
+    machine:"Связной — это счёт, который попал сразу в несколько дел. Нажмите «Пуск» и увидите, кем он был в каждом.",
+    review:"Здесь собраны дела, которые вы отметили: статус, заметка и журнал для скачивания.",
+    board:"Ваша доска с карточками: добавьте дела и счета, подвиньте и соедините линиями."};
   panel=modes[0]?.[0]||"";
   const option=(label,value)=>{const o=make("option","",label);o.value=value;return o;};
   function field(tag,label,value=""){
@@ -48,6 +53,7 @@
     put("bench",...tabs);
     const render={compare:comparison,machine:timeline,review:decisions,board:investigation}[panel];
     put("lab",...(render?[render()]:[]));
+    $("benchHint").hidden=!panel;put("benchHint",HINTS[panel]||"");
   }
   function comparison(){
     const ids=make("datalist");ids.id="opIds";
@@ -74,7 +80,7 @@
       const actions=div("bar",btn("btn",()=>inspectTransfer(t),"Детали"),next);
       if(flags.board)actions.append(pinButton("tx",t.id));
       const explanation=normal.find(n=>n.ids.includes(id));
-      const reasons=div("why",...t.reasons.map(reason=>make("p","",reason)));
+      const reasons=div("why",...t.reasons.map(reason=>make("p","",reason)),...(ownOf(t)?[ownTag(ownOf(t))]:[]));
       if(explanation)reasons.prepend(btn("textLink",()=>modal(explanation.title,
         note(t.id,explanation.explanation),btn("btn",()=>inspectTransfer(t),"Открыть операцию")),explanation.title));
       const receipt=div("card verdict",Engraving.radar(true),
@@ -337,14 +343,23 @@
     $("machineCase").hidden=!flags.time_machine||!linkers[current.focus];
     $("machineCase").onclick=()=>launch("machine",current.focus);
     const actions=[btn("btn",()=>{const r=rows[playback.drawn];r.wallet?inspect(r.receiver):inspectTransfer(txById.get(r.id));},"Причины оценки")];
-    if(flags.board)actions.push(btn("btn",()=>launch("board"),"Доска расследования",icon("graph")));
-    if(flags.time_machine&&focusAccount)actions.push(btn("btn",()=>launch("machine"),"Роли · "+focusAccount));
-    if(flags.journey&&isRibbon())actions.push(btn("btn",()=>changeMode("ribbon"),"Путь денег",icon("arrow")));
+    if(boot.key&&!current.wallets)actions.push(btn("btn",()=>{
+      const r=rows[playback.drawn];
+      commit({view:"case",tryTx:r.id});
+      // Ползунки нарисованы под делом, в самой странице Streamlit.
+      try{parent.document.querySelector(".st-key-whatif")?.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});}catch{}
+    },"А что если?",icon("again")));
+    if(tour.available)actions.push(btn("btn",()=>tour.start(),"Расследование за минуту",icon("play")));
+    const more=[];
+    if(flags.board)more.push(btn("btn",()=>launch("board"),"Доска расследования",icon("graph")));
+    if(flags.time_machine&&focusAccount)more.push(btn("btn",()=>launch("machine"),"Роли · "+focusAccount));
+    if(flags.journey&&isRibbon())more.push(btn("btn",()=>changeMode("ribbon"),"Путь денег",icon("arrow")));
     const manual=field("input","Шаг");manual.type="range";manual.min=1;manual.max=rows.length;manual.value=1;
     manual.oninput=()=>playback.seek(+manual.value-1);
     const fallback=make("details","manual",make("summary","","Ручной режим"),manual);
     fallback.open=!!flags.manual_default;
-    manual.id="manualStep";actions.push(fallback);
+    manual.id="manualStep";more.push(fallback);
+    actions.push(make("details","more",make("summary","","Ещё"),div("bar",...more)));
     put("caseActions",...actions);
   }
   const statuses=["На рассмотрении","Требует уточнения","Проверено","Передано на проверку"];

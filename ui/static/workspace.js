@@ -13,7 +13,9 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const annotations=boot.annotations||{};
   const reviews=annotations.reviews||{}, marks=new Set(Object.keys(reviews));
   let syncing=true, page=0, panel="", machine, reviewFilter="";
+  let waiting=null;   // раздел, который мы сами только что открыли и о котором сообщили Streamlit
   const commit=(extra={})=>{
+    if(!syncing)waiting={view:extra.view||screen,until:Date.now()+2000};
     if(!syncing)send({view:screen,caseId:current?.id,txId:rows[playback?.drawn]?.id,
       walletMode:!!current?.wallets,annotations:{reviews,board},...extra});
   };
@@ -385,6 +387,11 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   function meta(c) {
     return ["Дело "+c.id,c.date,c.duration].map(t=>span("",t));
   }
+  // Признаки, которых нет в примерах из задания: их придумала команда.
+  const OWN={"Круг":"Деньги вернулись к отправителю через чужие счета. Обычная оплата так не возвращается.",
+    "Два города":"Один счёт за минуты сработал в двух далёких городах. Человек так быстро не доедет."};
+  function ownTag(kind){const tag=span("ownTag","Наш признак");tag.title=OWN[kind];return tag;}
+  const ownOf=tx=>tx.cases.map(id=>jumpTo(id)?.title).find(kind=>OWN[kind]);
   function markButtons(){
     const saved=current && marked(current);
     put("review",icon(saved?"check":"flag"),saved?reviews[current.id].status:"Отметить для проверки");
@@ -400,6 +407,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if($("detail").open)$("detail").close();
     playback?.pause();
     stopMotion();chart?.dispose();chart=null;
+    if(!prepareOnly)tour.leave();
     current=item;rows=preview(current);
     step=Math.max(0,Math.min(rows.length-1,step));
     drawn=-1;wasPlaying=false;
@@ -411,6 +419,9 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     put("focusTitle",item.id+" · "+item.title);
     put("risk",...riskTag(item).childNodes);
     put("context",...meta(item));
+    const own=OWN[item.title];
+    $("ownMark").hidden=$("ownNote").hidden=!own;
+    if(own){put("ownMark",ownTag(item.title));put("ownNote",make("b","","Наш признак. "),own);}
     $("choose").setAttribute("aria-label",item.title+" · Выбрать другое дело");
     $("review").hidden=$("marked").hidden=!demo.review;
     markButtons();
@@ -468,6 +479,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   }
   // Остальные экраны используют те же записи. В HTML нет детекции и расчёта риска.
   function changeScreen(next,selectedStep=playback?.drawn){
+    if(next!=="case")tour.leave();
     if(next==="quality" && !quality)return;
     if(next!=="risks"&&document.fullscreenElement?.classList.contains("timeLab")){
       document.exitFullscreen().catch(()=>{});
@@ -577,6 +589,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const c=jumpTo(tx.cases[0]);
     const blocks=[div("detailMeta",level(tx),tx.time),
       note(tx.sender+" → "+tx.receiver+" · "+tx.amount,tx.reasons.join(" ")),
+      ...(ownOf(tx)?[note("Наш признак · "+ownOf(tx),OWN[ownOf(tx)])]:[]),
       make("h3","","Участники")];
     for(const id of [tx.sender,tx.receiver])
       blocks.push(btn("caseRow",()=>inspect(id),span("roundel",icon("bank")),id,icon("right")));
@@ -670,7 +683,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     put("caseCount","Дела · "+list.length+(reviewFilter?" · "+reviewFilter:""));
     const items=list.map(c=>{
       const meta=div("caseMeta",span("",c.date),span("",c.duration),span("","Счетов · "+c.accounts));
-      const item=btn("card caseCard",()=>openCase(c),div("factLine",c.id,riskTag(c)),
+      const item=btn("card caseCard",()=>openCase(c),div("factLine",span("",c.id,...(OWN[c.title]?[ownTag(c.title)]:[])),riskTag(c)),
         Engraving.radar(true),
         div("caseHeading",make("strong","",c.title),span("caseValue",c.total)),spark(c),meta,
         div("factLine",reviews[c.id]?.status||"Открыть дело",icon("arrow")));
@@ -694,7 +707,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     put("cards",...(items.length?items:[div("card empty","Дел по этим условиям нет. Попробуйте изменить фильтр.")]));
     const blocks=[];
     if(Object.keys(linkers).length){
-      const linked=div("card panel",make("h2","","Связной"));
+      const linked=div("card panel",make("h2","","Связной"),
+        make("p","muted","Счета, которые попали сразу в несколько дел. Их стоит проверить первыми."));
       for(const [id,ids] of Object.entries(linkers)){
         const open=btn("caseRow",()=>inspect(id),span("roundel",icon("link")),
           span("",id,make("small","",ids.join(" · "))),icon("right"));
@@ -881,6 +895,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   $("marked").hidden=!flags.review;
   // __LINKS__
   // __TOOLS__
+  // __TOUR__
   // __FINDER__
   // __PRESENTATION__
   presentation=createPresentation();
@@ -900,7 +915,9 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   return (view,jump)=>{
     // Дело, на которое нажали на первом экране.
     const wanted=jump&&jump.click!==jumped?jumpTo(jump.caseId):null;
-    if(!wanted&&view===screen)return;
+    // Пока Streamlit не догнал наш клик, он присылает прошлый раздел. Возвращаться туда не нужно.
+    if(waiting&&view===waiting.view)waiting=null;
+    if(!wanted&&(view===screen||(waiting&&Date.now()<waiting.until)))return;
     syncing=true;
     if(wanted){jumped=jump.click;openCase(wanted,0,true);}
     changeScreen(view);

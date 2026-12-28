@@ -1,4 +1,6 @@
 """Кнопки Streamlit вызывают готовые функции команды только по запросу аналитика."""
+import math
+from datetime import timedelta
 from html import escape
 
 import networkx as nx
@@ -294,12 +296,70 @@ def dossier(result, case, account, answer):
                            "TRACE-account.csv", "text/csv", on_click="ignore")
 
 
+def amount_range(amount):
+    """Границы ползунка: от десятой части суммы до двойной, но не меньше 150 000 ₸. Настоящая сумма попадает точно."""
+    step = 1000 if amount >= 200_000 else 100 if amount >= 20_000 else 10
+    return amount - int(amount * 0.9 / step) * step, amount + math.ceil(max(amount, 150_000 - amount) / step) * step, step
+
+
+def put_back(values):
+    st.session_state.update(values)
+
+
+@st.fragment
+def what_if(case):
+    """Ползунки суммы и времени. Меняется только копия данных, поэтому отчёты и results.csv прежние."""
+    state = st.session_state
+    dataset, place = state.dataset, f"{state.revision}_{case['id']}"
+    table = dataset.original.set_index("transaction_id")
+    with st.container(key="whatif"):
+        st.html("""<div class="tryHead"><h3>А что если?</h3><b>Проба, не настоящие данные</b>
+        <p>Подвиньте сумму или время перевода и посмотрите, что скажет программа. Файл и отчёты не меняются.</p></div>""")
+        left, right = st.columns([1, 1], gap="large")
+        with left:
+            if state.get("try_tx") in case["tx_ids"]:
+                state["try_choice_" + place] = state.pop("try_tx")
+            tx_id = st.selectbox("Перевод", case["tx_ids"], key="try_choice_" + place, format_func=lambda t: (
+                f"{t} · {backend.money(table.loc[t, 'amount'])} · "
+                f"{table.loc[t, 'sender_account']} → {table.loc[t, 'receiver_account']}"))
+            amount, time = int(table.loc[tx_id, "amount"]), table.loc[tx_id, "timestamp"].to_pydatetime()
+            low, high, step = amount_range(amount)
+            keys = [f"try_amount_{state.revision}_{tx_id}", f"try_time_{state.revision}_{tx_id}"]
+            for key, value in zip(keys, (amount, time)):
+                state.setdefault(key, value)
+            new_amount = st.select_slider("Сумма", range(low, high + 1, step), key=keys[0], format_func=backend.money)
+            new_time = st.slider("Время", time - timedelta(hours=6), time + timedelta(hours=24),
+                                 step=timedelta(minutes=5), format="DD.MM HH:mm", key=keys[1])
+            changed = (new_amount, new_time) != (amount, time)
+            st.button("Вернуть как было", key="try_back", disabled=not changed, on_click=put_back,
+                      args=(dict(zip(keys, (amount, time))),))
+        was = backend.verdict(dataset.result, tx_id)
+        now = backend.what_if(dataset, tx_id, new_amount, new_time) if changed else was
+        with right:
+            st.html(verdicts(was, now, changed, backend.money(new_amount), new_time.strftime("%d.%m %H:%M")))
+
+
+def verdicts(was, now, changed, amount, time):
+    def side(head, v):
+        reasons = "".join(f"<li>{escape(r)}</li>" for r in v["reasons"])
+        return (f'<div class="trySide" data-level="{v["level"]}"><small>{head}</small><strong>{v["score"]}</strong>'
+                f'<em>{v["level"]} риск</em><span>Схема: {escape(", ".join(v["schemes"])) or "не найдена"}</span>'
+                f"<ul>{reasons}</ul></div>")
+    if not changed:
+        return '<div class="tryBox">' + side("Сейчас", was) + '<p class="tryWait">Двигайте ползунки, и здесь появится новая оценка.</p></div>'
+    high = "" if was["high"] == now["high"] else (
+        f'<p class="tryAll">Операций с высоким риском во всей выписке: было {was["high"]}, стало бы {now["high"]}.</p>')
+    return ('<div class="tryBox">' + side("Сейчас", was) + side(f"Если бы {amount} в {time}", now) + high + "</div>")
+
+
 def case_tools():
     state = st.session_state
     result = state.dataset.result
     case = result.case(state.selected)
     if case is None and result.cases:
         case = result.cases[0]
+    if case and config.WHAT_IF:
+        what_if(case)
     accounts = list(result.accounts.account)
     if case:
         accounts = case["accounts"]

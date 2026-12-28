@@ -71,6 +71,9 @@ def receive(key):
     if isinstance(target, str) and target in state.dataset.result.accounts.account.values:
         # Счёт стал центром графа «Связи счёта». Под делом открываем разбор этого же счёта.
         state.focus_account, state.focus_new = target, True
+    tried = event.get("tryTx")
+    if selected and tried in selected["tx_ids"]:
+        state.try_tx = tried
     if isinstance(event.get("annotations"), dict):
         state.annotations = event["annotations"]
 

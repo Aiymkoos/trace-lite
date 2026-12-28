@@ -61,3 +61,21 @@
  .linkHead{padding:14px 14px 0}.linkFoot{padding:0 14px 14px}
  #linkStage{min-height:400px}.lnName{font-size:11px;padding:1px 3px}
 }
+
+/* Метка «Наш признак» и строка с объяснением. */
+.ownTag{display:inline-block;margin-left:10px;padding:3px 8px;border:1px solid #cf8dff80;border-radius:3px;color:#dcb0ff;background:#2a1a38;font:600 13px/1.3 var(--mono);white-space:nowrap}
+.line .ownTag{margin-left:0}.why .ownTag{margin:4px 0 0;justify-self:start}
+.lensRow{display:flex;align-items:center;gap:10px 22px;flex-wrap:wrap;margin:0 0 12px}.lensRow .lens{margin:0}
+#ownNote{flex:1 1 320px;margin:0;font-size:16px;line-height:1.4;color:var(--muted)}#ownNote b{color:#dcb0ff}
+#benchHint{margin:-6px 0 16px;font-size:16px;color:var(--muted)}
+/* Подсказки «Расследование за минуту». */
+#tour{display:flex;align-items:center;gap:14px 22px;padding:14px 18px;margin:0 0 12px;border:1px solid #ffb02e80;border-left:4px solid var(--accent)}
+#tour[hidden]{display:none}
+.tourStep{font:600 15px var(--mono);color:var(--accent);white-space:nowrap}
+.tourText{flex:1 1 340px}.tourText strong{font:600 19px/1.2 var(--book);display:block;margin-bottom:3px}
+.tourText p{margin:0;font-size:17px;line-height:1.4;color:var(--fg)}
+.guided{outline:3px solid var(--accent)!important;outline-offset:3px}
+details.more summary{cursor:pointer;padding:9px 16px;border:1px solid var(--border);border-radius:4px;font:600 15px var(--font);list-style:none}
+details.more summary::-webkit-details-marker{display:none}details.more summary:after{content:" +"}details.more[open] summary:after{content:" −"}
+details.more[open]{flex-basis:100%}details.more .bar{margin-top:12px}
+@media(max-width:740px){#tour{flex-wrap:wrap}#tour .bar{width:100%}#tour .bar .btn{flex:1}}

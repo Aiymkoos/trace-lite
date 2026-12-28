@@ -32,6 +32,7 @@ def bundle(data=None, *, show=False):
     player = player.replace("// __TOOLS__", asset("tools.js"))
     player = player.replace("// __PRESENTATION__", asset("presentation.js"))
     player = player.replace("// __LINKS__", asset("links_view.js"))
+    player = player.replace("// __TOUR__", asset("tour.js"))
     player = player.replace("// __FINDER__", asset("finder.js"))
     html = (asset("index.html").replace("__TEAM__", config.TEAM)
             .replace("__TRACE_STYLE__", fonts() + css).replace("__TRACE_PLAYER__", player)

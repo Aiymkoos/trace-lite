@@ -200,6 +200,37 @@ test("Компонент согласует экран со Streamlit, восп�
   assert.equal(values().length,length);
   assert.equal(e.counter.textContent,"Шаг 2 из 5");
 });
+test("Прошлый раздел от Streamlit не закрывает подсказки и не уводит с дела",()=>{
+  const {e,render}=session({embedded:true});
+  render("risks");e.tourRisks.click();
+  assert.equal(e.tour.hidden,false);assert.match(e.tour.textContent,/1 \/ 5.*476 000/);
+  render("risks");render("risks");                       // ответ Streamlit ещё не догнал клик
+  assert.equal(e.tour.hidden,false);assert.equal(e.case.hidden,false);
+  render("case");assert.equal(e.tour.hidden,false);
+  render("risks");                                       // теперь человек сам ушёл в другой раздел
+  assert.equal(e.risks.hidden,false);assert.equal(e.tour.hidden,true);
+});
+test("Расследование за минуту: пять шагов, можно пропустить",()=>{
+  const {e}=session();
+  e.tourData.click();
+  const seen=[];
+  for(let i=0;i<5;i++){seen.push(e.tour.textContent);find(e.tour,i<4?"Дальше":"Готово").click();}
+  assert.equal(e.tour.hidden,true);
+  for(const [i,word] of ["Что случилось","1 ч 20 мин","27 минут","ACC0148","Решает человек"].entries())
+    assert.ok(seen[i].startsWith((i+1)+" / 5")&&seen[i].includes(word),seen[i]);
+  e.tourData.click();find(e.tour,"Пропустить").click();assert.equal(e.tour.hidden,true);
+});
+test("«Наш признак» есть только у «Круга» и «Двух городов»",()=>{
+  const {e,tab}=session();tab(1);
+  const cards=walk(e.cards).filter(n=>n.className?.includes("caseCard"));
+  assert.equal(cards.length,27);
+  for(const card of cards)
+    assert.equal(card.textContent.includes("Наш признак"),/Круг|Два города/.test(card.textContent),card.textContent);
+  cards.find(c=>c.textContent.includes("Круг")).click();
+  assert.equal(e.ownMark.hidden,false);assert.match(e.ownNote.textContent,/вернулись к отправителю/);
+  tab(1);walk(e.cards).find(n=>n.className?.includes("caseCard")&&n.textContent.includes("Цепочка")).click();
+  assert.equal(e.ownMark.hidden,true);assert.equal(e.ownNote.hidden,true);
+});
 test("Выписка без дел сохраняет рабочую таблицу",()=>{
   const {e,tab}=session({empty:true});
   tab(2);assert.equal(e.empty.hidden,false);

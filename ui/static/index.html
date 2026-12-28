@@ -58,7 +58,7 @@
             <h1><button id="choose" aria-haspopup="dialog" title="Выбрать другое дело">
               <span id="headline">Дело</span><i data-icon="down"></i>
             </button></h1>
-            <span class="riskTag" id="risk"></span>
+            <span class="riskTag" id="risk"></span><span id="ownMark" hidden></span>
           </div>
         </div>
       </div>
@@ -73,10 +73,11 @@
     <div class="focusMast">
       <span>TRACE Lite <b id="focusTitle"></b></span><span class="demo">СНИМОК РАСЧЁТА</span>
     </div>
-    <div class="lens" role="group" aria-label="Что показать в деле">
+    <div id="tour" class="card" role="region" aria-label="Расследование за минуту" aria-live="polite" hidden></div>
+    <div class="lensRow"><div class="lens" role="group" aria-label="Что показать в деле">
       <button id="routeLens" aria-pressed="true" data-icon="chain">Путь денег</button>
       <button id="linksLens" aria-pressed="false" data-icon="graph">Связи счёта</button>
-    </div>
+    </div><p id="ownNote" hidden></p></div>
     <div id="links" class="links" hidden>
       <div class="linkField">
         <div class="linkHead">
@@ -150,7 +151,7 @@
           </label>
         </div>
       </article>
-      <aside class="card history" aria-label="Хронология дела">
+      <aside class="card history" id="history" aria-label="Хронология дела">
         <div class="stub">
           <div class="serial"><span id="folio"></span><i id="bars" aria-hidden="true"></i><span id="sealReview" hidden>На проверке</span></div>
           <div class="historyTop"><h2>Хронология</h2><span id="counter"></span></div>
@@ -166,6 +167,7 @@
       <div class="actions">
         <button class="iconBtn box finderAction" id="findData" data-icon="search" hidden aria-label="Поиск по выписке"></button>
         <button id="csv" class="btn" data-icon="download">Скачать CSV</button>
+        <button id="tourData" class="btn" data-icon="play" hidden>Расследование за минуту</button>
         <button class="btn primary" data-jump="risks">Перейти к рискам <i data-icon="arrow"></i></button>
       </div>
     </div>
@@ -187,9 +189,11 @@
     <div class="titleRow">
       <div><h1>Дела по уровню риска</h1><p>Сначала показаны дела с самой высокой оценкой.</p></div>
       <div class="actions"><button class="iconBtn box finderAction" id="findRisk" data-icon="search" hidden aria-label="Поиск по выписке"></button>
+        <button id="tourRisks" class="btn" data-icon="play" hidden>Расследование за минуту</button>
         <button class="btn" id="marked" aria-pressed="false" hidden></button><button class="btn" data-jump="data" data-icon="db">Все операции</button></div>
     </div>
     <div id="bench" class="toolbar"></div>
+    <p id="benchHint" hidden></p>
     <div id="lab"></div>
     <div class="toolbar"><h2 id="caseCount"></h2><label class="search"><i data-icon="search"></i><input type="search" id="caseQuery" placeholder="Дело, счёт или схема" aria-label="Фильтр дел"></label></div>
     <div id="cards"></div>

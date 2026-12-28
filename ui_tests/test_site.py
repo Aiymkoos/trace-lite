@@ -39,6 +39,10 @@ def test_app():
         assert not app.exception
 
 
+def account_box(app):
+    return next(s for s in app.selectbox if s.label == "Счёт для подробного разбора")
+
+
 def test_callbacks_and_downloads():
     app = AppTest.from_file("app.py", default_timeout=45).run()
     app.button[0].click().run()
@@ -47,7 +51,7 @@ def test_callbacks_and_downloads():
     app.run()
     assert not app.exception
     assert app.radio[0].value == "case"
-    assert app.selectbox[0].value == "ACC0148"
+    assert account_box(app).value == "ACC0148"
     app.radio[-1].set_value(2).run()
     assert not app.exception
     assert app.get("plotly_chart")
@@ -60,7 +64,7 @@ def test_callbacks_and_downloads():
     app.session_state["focus_account"], app.session_state["focus_new"] = "ACC0188", True   # нажали на графе
     app.run()
     assert not app.exception and app.get("plotly_chart")
-    assert app.selectbox[0].value == "ACC0188"
+    assert account_box(app).value == "ACC0188"
 
 
 def test_separate_results(sample):

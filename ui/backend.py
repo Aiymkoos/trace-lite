@@ -9,7 +9,7 @@ import json
 
 import pandas as pd
 from tracelite import api
-from tracelite.config import GRAPH_MAX_NODES
+from tracelite.config import GRAPH_MAX_NODES, HIGH_FROM
 from ui import config
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -127,6 +127,23 @@ class Dataset:
                     shops=sorted(result.shops), graphLimit=GRAPH_MAX_NODES,
                     flags=config.flags(), review=config.REVIEW, csv=csv_text(self.original),
                     quality=quality_data(quality) if config.QUALITY and quality is not None else None)
+
+
+def what_if(dataset, tx_id, amount, time):
+    """Проба: у одного перевода другая сумма и время. Считает та же analyse, но на копии таблицы."""
+    copy = dataset.original.copy()
+    row = copy["transaction_id"] == tx_id
+    copy.loc[row, "amount"] = amount
+    copy.loc[row, "timestamp"] = pd.Timestamp(time)
+    return verdict(api.analyse(copy), tx_id)
+
+
+def verdict(result, tx_id):
+    """Что программа говорит про один перевод: оценка, причины и дела, куда он попал."""
+    t = result.tx[result.tx["transaction_id"] == tx_id].iloc[0]
+    return dict(score=int(t["risk_score"]), level=t["risk_level"], reasons=list(t["reasons"]),
+                schemes=[c["kind"] for c in result.cases if tx_id in c["tx_ids"]],
+                high=int((result.tx["risk_score"] >= HIGH_FROM).sum()))
 
 
 FIELD_CASES = 40    # больше фигур на первом экране не разглядеть
