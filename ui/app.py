@@ -44,9 +44,8 @@ def start_screen():
             <p>Переводов: {total}, с&nbsp;высоким риском: {high}. Каждая точка это один перевод.</p>
             </div>""")
         else:
-            st.html("""<div class="traceIntro"><span>АНАЛИЗ ПЕРЕВОДОВ</span>
-            <h1>Куда ушли деньги?</h1>
-            <p>Мошенники прячут украденное: гонят деньги через чужие счета. Загрузите выписку, и TRACE Lite покажет весь путь.</p>
+            st.html("""<div class="traceIntro"><h1>Проследите путь денег</h1>
+            <p>Загрузите выписку CSV или откройте демо. Изучите подозрительные операции, связи счетов и последовательность переводов. Оценка риска помогает проверить дело, но не является доказательством.</p>
             </div>""")
         component.show_network()
         if "dataset" in state:
@@ -79,8 +78,8 @@ def upload():
 def run():
     st.set_page_config("TRACE Lite · " + config.TEAM, page_icon="↗", layout="wide")
     state = st.session_state
-    st.html("<style>" + render.fonts(inline=False) + render.asset("shell.css") + render.asset("neon.css") + "</style>" + """
-        <div class="traceBrand"><b>TRACE Lite</b><small>404 syndicate</small>
+    st.html("<style>" + render.fonts(inline=False) + render.asset("shell.css") + render.asset("workbench_shell.css") + "</style>" + """
+        <div class="traceBrand"><b>TRACE Lite</b><small>Анализ переводов · 404 syndicate</small>
         <span>Оценка — подсказка. Решение принимает человек.</span></div>""")
     if "pending" in state:
         state.view = state.pop("pending")
