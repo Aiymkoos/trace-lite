@@ -4,6 +4,7 @@
 @font-face{font-family:Onest;font-weight:400 800;src:url(../static/fonts/Onest-400_800-latin.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+2122,U+2212}
 @font-face{font-family:Onest;font-weight:400 800;src:url(../static/fonts/Onest-400_800-latin-ext.woff2);unicode-range:U+0100-02BA,U+20A0-20C0}
 @font-face{font-family:Onest;font-weight:400 800;src:url(../static/fonts/Onest-400_800-cyrillic.woff2);unicode-range:U+0301,U+0400-045F,U+0490-0491,U+2116}
+@font-face{font-family:Onest;font-weight:400 800;src:url(../static/fonts/Onest-400_800-cyrillic-ext.woff2);unicode-range:U+0460-048F,U+0492-052F}
 @font-face{font-family:Tektur;font-weight:400 800;src:url(../static/fonts/Tektur-400_800-latin.woff2);unicode-range:U+0000-0024,U+0026-00FF,U+2000-206F}
 @font-face{font-family:Tektur;font-weight:400 800;src:url(../static/fonts/Tektur-400_800-cyrillic.woff2);unicode-range:U+0301,U+0400-045F,U+0490-0491,U+2116}
 @page{size:A4;margin:15mm 16mm 14mm}
@@ -18,8 +19,8 @@ section{margin-bottom:14pt}
 .lead{font-size:12.5pt;line-height:1.45;color:#33454f}
 .top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2pt solid #ffb02e;padding-bottom:8pt;margin-bottom:12pt}
 .top span{color:#4c616c}
-img{display:block;width:100%;border-radius:4pt;margin:8pt 0 3pt}
-figcaption{font-size:9pt;color:#4c616c}figure{margin:0 0 10pt}
+img{display:block;width:100%;border-radius:4pt;margin:5pt 0 3pt}
+figcaption{font-size:9pt;color:#4c616c}figure{margin:0 0 6pt}
 .short img{height:66mm;object-fit:cover;object-position:top}.middle img{height:88mm;object-fit:cover;object-position:top}
 table{width:100%;border-collapse:collapse;margin:3pt 0 9pt;font-size:9.7pt;line-height:1.38}
 th{text-align:left;font-weight:650;border-bottom:1.2pt solid #0c3b4a;padding:4pt 7pt 4pt 0;vertical-align:bottom}
@@ -30,7 +31,7 @@ b.tag{font-weight:650;color:#8a5600;white-space:nowrap}
 code{font:9.6pt Consolas,monospace;background:#eef3f5;padding:1pt 4pt;border-radius:2pt}
 pre{font:9.6pt/1.5 Consolas,monospace;background:#eef3f5;padding:7pt 9pt;margin:0 0 7pt;border-radius:3pt}
 .note{border-left:2.5pt solid #ffb02e;padding:2pt 0 2pt 9pt;margin:0 0 9pt}
-.empty{color:#b3261e}
+.empty{color:#b3261e}a{color:#0b6b8a}
 tr,figure,li{break-inside:avoid}h2,h3{break-after:avoid}
 </style></head><body>
 
@@ -85,7 +86,7 @@ tr,figure,li{break-inside:avoid}h2,h3{break-after:avoid}
 <li>Из 1000 операций 102 с высоким риском, 3 со средним, 895 с низким.</li>
 <li>27 дел: 6 цепочек, 2 круга, 2 сборщика, 3 серии «под порог», 3 ночные серии, 4 «два города», 7 необычных сумм.</li>
 <li><b>Самая наглядная цепочка, D05:</b> 476 000 ₸ прошли через четырёх посредников за 1 час 20 минут, до последнего счёта дошли 405 600 ₸.</li>
-<li><b>«Связной»:</b> 14 счетов участвуют сразу в нескольких делах, ACC0188 в трёх. Его стоит проверить первым.</li>
+<li><b>«Связной»:</b> 14 счетов участвуют сразу в нескольких делах, из них ACC0188, ACC0069 и ACC0097 в трёх. Первым стоит проверить ACC0188: у него самый высокий риск.</li>
 <li><b>Зря тревогу не подняли:</b> 48 зарплатных переводов, сбор на подарок от 13 человек, 3 крупные покупки. Пример: T000277, покупка на 4 200 000 ₸, получила 45, потому что получатель похож на магазин.</li>
 </ul>
 <figure class="middle"><img src="img/case.jpg" alt=""><figcaption>Дело D05. Кнопка «Пуск» показывает путь денег по шагам.</figcaption></figure>
@@ -102,7 +103,7 @@ tr,figure,li{break-inside:avoid}h2,h3{break-after:avoid}
 
 <section class="page">
 <figure class="short"><img src="img/links.jpg" alt=""><figcaption>«Связи счёта» в деле «Круг»: красные счета с высоким риском, огоньки бегут по рискованным переводам.</figcaption></figure>
-<figure><img src="img/whatif.jpg" alt=""><figcaption>«А что если?»: первый перевод D05 на 82 000 ₸ вместо 476 000 ₸ уже не выглядит подозрительным.</figcaption></figure>
+<figure><img src="img/whatif.jpg" alt=""><figcaption>«А что если?»: первый перевод D05 на 90 000 ₸ вместо 476 000 ₸ уже не выглядит подозрительным.</figcaption></figure>
 <h3>Что ещё помогает аналитику</h3>
 <ul>
 <li><b>«А что если?»</b> Меняем сумму или время перевода и сразу видим новую оценку и причины. Так видно, где проходит граница правила. Исходные данные не меняются.</li>
@@ -124,7 +125,7 @@ tr,figure,li{break-inside:avoid}h2,h3{break-after:avoid}
 <section class="page">
 <h2>7. Ограничения и ошибки</h2>
 <ul>
-<li><b>Крупная покупка может выглядеть подозрительно.</b> Человек купил машину или оплатил учёбу: сумма в 10 раз больше обычной, получатель не похож на магазин. По переводу не видно, за что платили, поэтому решает человек.</li>
+<li><b>Крупная покупка может выглядеть подозрительно.</b> Машина, учёба или постоянная аренда: сумма в 10 раз больше обычной, получатель не похож на магазин. По переводу не видно, за что платили, поэтому решает человек.</li>
 <li><b>Возврат долга.</b> Человеку вернули крупный долг, и он сразу заплатил дальше. Это похоже на звено цепочки.</li>
 <li><b>Короткие выписки.</b> Магазин мы узнаём после 10 разных дней с оплатами. В файле короче 10 дней магазинов нет.</li>
 <li><b>Осторожный мошенник.</b> Не увидим сборщика, если ему перевели меньше 8 человек, цепочку на суммы меньше 100 000 ₸ и быструю серию переводов днём.</li>
@@ -148,12 +149,12 @@ python -m venv .venv
 <p>Сайт откроется по адресу <code>http://localhost:8501</code>. Файл <code>results.csv</code> лежит в корне репозитория, пересчитать его можно командой <code>.venv\Scripts\python make_results.py</code>.</p>
 <h2>10. Команда 404 syndicate</h2>
 <table>
-<tr><th style="width:38%">Имя</th><th>Роль и что сделал</th></tr>
-<tr><td class="empty">[имя капитана]</td><td class="empty">[роль]</td></tr>
-<tr><td class="empty">[имя]</td><td class="empty">[роль]</td></tr>
-<tr><td class="empty">[имя]</td><td class="empty">[роль]</td></tr>
+<tr><th style="width:38%">Имя</th><th>Роль</th></tr>
+<tr><td>Агатаева Айым Армановна</td><td>Бэкенд и ИИ: расчёты, правила поиска, ИИ-следователь</td></tr>
+<tr><td>Жидебай Арман Дастанұлы</td><td>Дизайн: вид сайта, граф и воспроизведение</td></tr>
+<tr><td>Аленов Санжар Серикулы</td><td>Тестирование и защита: проверка примеров, подготовка показа</td></tr>
 </table>
 <p>Код писали с помощью ИИ: Claude Code и ChatGPT / Codex. Подробно об этом в README.</p>
-<p>Репозиторий: github.com/Aiymkoos/trace-lite · Видео: <span class="empty">[ссылка на YouTube]</span></p>
+<p>Репозиторий: <a href="https://github.com/Aiymkoos/trace-lite">github.com/Aiymkoos/trace-lite</a> · Видео: <span class="empty">[ссылка на YouTube]</span></p>
 </section>
 </body></html>
