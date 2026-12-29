@@ -3,6 +3,8 @@
 [server]
 showEmailPrompt = false
 enableStaticServing = true
+# Таблица переводов идёт в браузер сжатой: 56 КБ вместо 430 КБ.
+enableWebsocketCompression = true
 
 # Статистику о запусках никуда не отправляем.
 [browser]

@@ -86,7 +86,7 @@ def decode(data):
 
 def split_rows(text, required):
     first_line = text.lstrip().splitlines()[0]
-    separator = ";" if first_line.count(";") > first_line.count(",") else ","
+    separator = max(",;\t", key=first_line.count)  # Excel пишет «;», а из таблицы копируют с табуляцией
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=separator)
     header, rows, errors = None, [], []
     for cells in reader:
@@ -104,7 +104,7 @@ def split_rows(text, required):
         else:
             values = dict(zip(header, cells))
             values.pop("", None)  # лишний разделитель в конце каждой строки
-            values["_comma_decimals"] = separator == ";"
+            values["_comma_decimals"] = separator != ","
             rows.append((reader.line_num, values))
     if errors:
         return [], [], shorten(errors)

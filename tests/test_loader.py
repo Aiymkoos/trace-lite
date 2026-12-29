@@ -101,7 +101,7 @@ def test_not_more_than_ten_examples():
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1251"])
-@pytest.mark.parametrize("separator", [",", ";"])
+@pytest.mark.parametrize("separator", [",", ";", "\t"])
 def test_encodings_and_separators(encoding, separator, main_df):
     text = (DATA / "transactions.csv").read_text(encoding="utf-8").replace(",", separator)
     result = load_csv(io.BytesIO(text.encode(encoding)))

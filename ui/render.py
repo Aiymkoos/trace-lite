@@ -34,9 +34,13 @@ def bundle(data=None, *, show=False):
     player = player.replace("// __LINKS__", asset("links_view.js"))
     player = player.replace("// __TOUR__", asset("tour.js"))
     player = player.replace("// __FINDER__", asset("finder.js"))
+    # Plotly весит 4,7 МБ. На сайте линии рисует SVG, поэтому библиотеку вшиваем только в автономный файл.
+    alone = data is not None
+    library = get_plotlyjs().replace("</script", "<\\/script") if alone else ""
+    style = fonts() if alone else fonts(inline=False).replace("url(app/static/", "url(../../app/static/")
     html = (asset("index.html").replace("__TEAM__", config.TEAM)
-            .replace("__TRACE_STYLE__", fonts() + css).replace("__TRACE_PLAYER__", player)
-            .replace("__TRACE_LIBRARY__", get_plotlyjs().replace("</script", "<\\/script")))
+            .replace("__TRACE_STYLE__", style + css).replace("__TRACE_PLAYER__", player)
+            .replace("__TRACE_LIBRARY__", library))
     if show and data is not None:
         html = html.replace("<body>", '<body data-start="show">')
     return html.replace("__TRACE_DATA__", backend.safe_json(data))

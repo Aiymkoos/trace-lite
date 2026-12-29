@@ -103,6 +103,9 @@ def test_upload_recovery_and_new_session(monkeypatch, sample):
     open_csv(app).click().run()
     assert not app.exception and not app.error
     assert app.session_state.annotations == {} and app.session_state.revision == 2
+    page = "".join(h.proto.body for h in app.get("html"))
+    assert "Переводов: 1," in page and "27 дел" not in page      # наверху числа новой выписки, а не прошлой
+    assert app.success
     assert app.session_state.selected is None and app.session_state.pdf is None
 
 
@@ -128,6 +131,24 @@ def test_first_screen_and_navigation():
     assert not app.exception
     assert "Куда ушли деньги?" not in "".join(h.proto.body for h in app.get("html"))
     assert app.session_state["revision"] == 1
+
+
+def test_tabs_explain_themselves_before_the_first_file():
+    app = AppTest.from_file("app.py", default_timeout=45).run()
+    assert not app.info
+    app.radio[0].set_value("risks").run()
+    assert "Раздел «Риски» откроется" in app.info[0].value
+    next(b for b in app.button if b.label == "Демо-данные").click().run()
+    app.run()      # проверка хранит и прошлый кадр, в браузере он исчезает сразу
+    assert not app.exception and not app.info and app.session_state.view == "risks"
+
+
+def test_site_window_is_light():
+    """Окно сайта без Plotly и вшитых шрифтов: с ними каждая вкладка грузилась по 10 секунд."""
+    from ui import render
+    window = render.bundle()
+    assert len(window) < 400_000 and "data:font" not in window
+    assert "../../app/static/fonts/" in window
 
 
 def test_component_only_restores_a_transfer_of_the_same_case(sample, monkeypatch):

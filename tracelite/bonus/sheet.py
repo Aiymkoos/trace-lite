@@ -3,11 +3,7 @@ import io
 import re
 from functools import lru_cache
 
-from matplotlib import rc_context
-from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.figure import Figure
-from matplotlib.font_manager import FontProperties, findfont, get_font
-from matplotlib.lines import Line2D
+# matplotlib подключаем внутри функций: он грузится больше секунды, а нужен только для PDF.
 
 WIDTH, HEIGHT = 8.27, 11.69          # A4 в дюймах
 LEFT, RIGHT = 0.7, WIDTH - 0.7       # поля
@@ -26,6 +22,7 @@ class Sheet:
 
     def new_page(self):
         # Figure без pyplot: pyplot хранит общее состояние, а Streamlit обслуживает людей параллельно.
+        from matplotlib.figure import Figure
         self.page = Figure(figsize=(WIDTH, HEIGHT))
         self.pages.append(self.page)
         self.y = TOP
@@ -93,6 +90,7 @@ class Sheet:
                     self.put(x, self.y - 0.15 * n, text, TABLE_SIZE, bold=bold)
             x += width
         self.y -= self.row_height(cells, widths, bold)
+        from matplotlib.lines import Line2D
         line = [(self.y + 0.06) / HEIGHT] * 2
         self.page.add_artist(Line2D([LEFT / WIDTH, RIGHT / WIDTH], line, linewidth=0.6,
                                     color=DARK if bold else PALE))
@@ -102,6 +100,8 @@ class Sheet:
             page.text(LEFT / WIDTH, 0.45 / HEIGHT, self.footer, size=8, color=GREY, parse_math=False)
             page.text(RIGHT / WIDTH, 0.45 / HEIGHT, f"Страница {number} из {len(self.pages)}",
                       size=8, color=GREY, ha="right")
+        from matplotlib import rc_context
+        from matplotlib.backends.backend_pdf import PdfPages
         buffer = io.BytesIO()
         with rc_context({"pdf.fonttype": 42}):  # 42: текст в PDF можно выделить и скопировать
             with PdfPages(buffer) as pdf:
@@ -165,6 +165,7 @@ def text_width(text, bold=False):
 @lru_cache(maxsize=None)
 def letter_width(letter, bold):
     """Ширина буквы в долях от размера шрифта. Берём из самого шрифта, на глаз получается неточно."""
+    from matplotlib.font_manager import FontProperties, findfont, get_font
     font = get_font(findfont(FontProperties(weight="bold" if bold else "normal")))
     font.set_size(100, 72)
     return font.load_char(ord(letter)).linearHoriAdvance / 65536 / 100

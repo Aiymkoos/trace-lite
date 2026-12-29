@@ -25,13 +25,10 @@ def open_file(source, name="transactions.csv"):
                   if t["id"] == "T000743" and t["cases"]), None)
     if not first and dataset.result.cases:
         first = dataset.result.cases[0]["id"]
-    initial = "dataset" not in state
     state.update(dataset=dataset, revision=state.get("revision", 0)+1, selected=first, wallet_checked=False,
                  focus_account=None, selected_tx=None, wallet_mode=False,
-                 links=[], annotations={}, answer=None, pdf=None, enriched=0)
-    if initial:
-        st.rerun()
-    st.success("Выписка загружена. Выберите раздел «Риски».")
+                 links=[], annotations={}, answer=None, pdf=None, enriched=0, just_opened=True)
+    st.rerun()      # число дел наверху уже нарисовано по прошлой выписке, рисуем заново
 
 
 def start_screen():
@@ -68,8 +65,11 @@ def upload():
         with extra:
             # «Открыть CSV» сверху: когда файл выбран, кнопка не должна уезжать из-под курсора.
             submit = st.button("Открыть CSV", width="stretch", disabled=source is None)
-            if not initial:
-                demo = st.button("Демо-данные", width="stretch")
+        # Слева и ниже: после загрузки экран сдвигается, и второй щелчок не должен попасть в демо.
+        if not initial:
+            demo = st.button("Демо-данные")
+        if st.session_state.pop("just_opened", False):
+            st.success("Выписка загружена. Выберите раздел «Риски».")
     if demo:
         open_file(backend.DEMO)
     elif submit and source is not None:
@@ -88,14 +88,21 @@ def run():
     with st.container(key="traceNav"):
         view = st.radio("Раздел", views, format_func=VIEWS.get, horizontal=True,
                         key="view", label_visibility="collapsed")
-    if view == "data" or "dataset" not in state:
-        upload()
-    if "dataset" not in state:
-        return
-    if config.QUALITY and "quality" not in state:
-        state.quality = backend.quality(backend.QUALITY)
-    if view == "quality":
-        panels.quality_source()
+    if view != "data":
+        state.pop("just_opened", None)
+    # Всё, что бывает над окном, лежит в одном блоке. Так окно не меняет место, и браузер не загружает его заново.
+    with st.container(key="traceTop"):
+        if "dataset" not in state:
+            if view != "data":
+                st.info(f"Раздел «{VIEWS[view]}» откроется, когда появится выписка. Нажмите «Демо-данные» или загрузите свой CSV.")
+            upload()
+            return
+        if config.QUALITY and "quality" not in state:
+            state.quality = backend.quality(backend.QUALITY)
+        if view == "data":
+            upload()
+        elif view == "quality":
+            panels.quality_source()
     component.show(view)
     if view == "case":
         panels.case_tools()

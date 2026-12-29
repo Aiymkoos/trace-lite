@@ -168,6 +168,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
 
   // SVG задаёт пунктирный ориентир и подписи. Для активных линий используем
   // кадры Plotly. До их готовности тот же маршрут доступен без задержки.
+  // На сайте Plotly в окно не загружаем: 4,7 МБ ради тех же линий. Их рисует SVG.
   function createChart(scene,layout,index) {
     const host=div("layer"), plot=div("plot");
     const guide=svg("svg",{class:"guide"}), over=svg("svg",{class:"arrows"});
@@ -233,6 +234,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     }
     async function mount() {
       view();
+      if(typeof Plotly==="undefined"){plot.hidden=true;mounting=false;return;}
       try{
         await Plotly.newPlot(plot,JSON.parse(JSON.stringify(spec.frames[index].data)),spec.layout,
           {displayModeBar:false,staticPlot:true,scrollZoom:false,responsive:false,displaylogo:false});
