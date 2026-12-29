@@ -153,3 +153,29 @@ h1,h2,h3,.titleRow h1,.heading h1,.panel>h2,.historyTop h2,.modalTop h2{font-fam
 /* Низкий риск спокойный, серый: красный оставляем опасному. */
 .pill.low{color:var(--muted);background:var(--field)}
 @media(max-width:560px){#data>.titleRow .actions{flex-wrap:wrap}#data>.titleRow .actions .btn.primary{flex:1 1 100%;justify-content:center}}
+
+/* Quieter: keep meaningful transfer playback and the red identity;
+   decorative motion should not compete with reading the evidence. */
+main>section>*{animation:none}
+#cards .caseCard,.chip,.step,.storyStep,.storyStep strong,.qualityStats .stat{animation:none}
+#story .storyLead p{animation:none}
+#cards .spark path:not(.run){animation:none;stroke-dasharray:none;stroke-dashoffset:0}
+#cards .caseCard:first-child .spark circle{animation:none}
+#cards .spark path.run{animation-iteration-count:2;animation-fill-mode:forwards;stroke-width:5}
+#cards .caseCard:not(:first-child) .spark path.run{display:none}
+.storyWire i{animation-iteration-count:2;animation-fill-mode:forwards}
+.meter i,.hits i.hit,#case .riskTag{animation:none}
+:root[data-theme] #play:not([aria-pressed=true]),.btn.primary:after{animation:none}
+.btn.primary:after{opacity:0}
+#cards .spark path:not(.run),#cards .spark circle{filter:drop-shadow(0 2px 4px #0007)}
+#cards .caseCard:first-child .caseValue,.storyStep:last-child strong{text-shadow:none}
+@media(hover:hover){
+ #cards .caseCard:hover{transform:none;background:var(--hover);box-shadow:0 0 0 1px var(--now);transition:background .18s ease-out,box-shadow .18s ease-out}
+ #cards .caseCard:hover .kindIcon{animation:none}
+ #cards .caseCard:hover .factLine:last-child .ico{transform:translateX(3px)}
+ .chip:hover,.tool:hover{transform:none}
+}
+:root[data-theme] .node[data-state=to]{animation-duration:.35s;animation-timing-function:ease-out}
+@media(prefers-reduced-motion:reduce){
+ #cards .spark path.run,.storyWire i{display:none}
+}

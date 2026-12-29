@@ -40,8 +40,8 @@ def start_screen():
             found, total = len(state.dataset.result.cases), len(state.dataset.result.tx)
             high = int((state.dataset.result.tx["risk_score"] >= HIGH_FROM).sum())
             what = plural(found, "дело", "дела", "дел")
-            # Объёмное число: 16 слоёв друг за другом, каждый на шаг глубже. Вокруг летают три монеты.
-            solid = "".join(f'<u style="--z:{k}"></u>' for k in range(16)) + "<s>₸</s>" * 3
+            # Объёмное число: 16 слоёв друг за другом, каждый на шаг глубже. Сохраняем объём без вращающихся монет.
+            solid = "".join(f'<u style="--z:{k}"></u>' for k in range(16))
             st.html(f"""<div class="traceIntro done"><span>ВЫПИСКА РАЗОБРАНА</span>
             <h1><span class="cnt" style="--to:{found}"><i>{found}</i><b class="solid" aria-hidden="true">{solid}</b></span> <b class="what">{what}</b></h1>
             <p>Дело — это переводы, похожие на одну схему. Переводов: {total}, с&nbsp;высоким риском: {high}.</p>

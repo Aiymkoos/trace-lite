@@ -96,11 +96,3 @@
       if(current===item&&screen==="case"&&playback&&!playback.playing&&playback.drawn===0&&rows.length>1&&!tour.active()&&!document.hidden)playback.play();
     },1300);
   }
-  // Карточка дела наклоняется за мышью. На телефоне и при «меньше анимации» стоит ровно.
-  $("cards").onpointermove=e=>{
-    const card=e.pointerType==="mouse"&&!reduce.matches?e.target.closest(".caseCard"):null;
-    if(!card)return;
-    const r=card.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,k=Math.min(1,320/r.width);
-    card.style.setProperty("--ry",((x-.5)*16*k).toFixed(1)+"deg");card.style.setProperty("--rx",((.5-y)*12*k).toFixed(1)+"deg");
-    card.style.setProperty("--mx",(x*100).toFixed(0)+"%");card.style.setProperty("--my",(y*100).toFixed(0)+"%");
-  };

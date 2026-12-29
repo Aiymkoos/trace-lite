@@ -232,7 +232,7 @@ function paint(now){
   pen.clearRect(0,0,W,H);
   if(mode==="idle"||mode==="wait"){
     // На телефоне сеть лежит под текстом, поэтому она бледнее.
-    const pale=W<700;drawIdle(t,pale?.4:1);ride(dt);if(pale)pen.globalAlpha=.3;
+    const pale=W<700;drawIdle(t,pale?.32:.7);ride(dt*.65);pen.globalAlpha=pale?.24:.6;
     pen.fillStyle="rgba(205,200,192,.72)";
     for(const d of dots)pen.fillRect(d.x-.9,d.y-.9,1.8,1.8);
     pen.globalAlpha=1;
@@ -290,8 +290,6 @@ document.addEventListener("visibilitychange",run);
 // Мышь ловит вся страница: над текстом лежит невидимый слой Streamlit.
 // Объёмное число стоит снаружи, на странице Streamlit. Оно чуть поворачивается за мышью.
 const tilt=(x,y)=>{
-  const n=calm.matches?null:parent.document.querySelector(".traceIntro .solid");
-  if(n){n.style.setProperty("--ry",((x/parent.innerWidth-.3)*34).toFixed(1)+"deg");n.style.setProperty("--rx",((.35-y/parent.innerHeight)*22).toFixed(1)+"deg");}
 };
 try{
   const leave=new AbortController();
