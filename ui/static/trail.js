@@ -37,7 +37,9 @@ const Trail = (() => {
       w=Math.max(w,cols*113+(scene.wallets?78:0),330);
       if(kind!=="circle") h=Math.max(h,130*count+16);
     }
-    const r=spread?17:compact?21:Math.round(clip(Math.min(h*.11,w/(Math.max(3,cols)*4.1)),19,41));
+    // Счета друг под другом: круг уменьшаем так, чтобы под ним поместилась подпись в две строки.
+    const room=kind!=="circle" && count>1?(h-84-58*(count-1))/(2*count):41;
+    const r=spread?17:compact?21:Math.round(clip(Math.min(h*.11,w/(Math.max(3,cols)*4.1),room),19,41));
     const top=r+14,bottom=h-r-70;
     const x=t=>pad+(w-2*pad)*t;
     const y=t=>top+(bottom-top)*t;

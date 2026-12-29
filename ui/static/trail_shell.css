@@ -65,7 +65,7 @@
 .solid s{position:absolute;left:50%;top:56%;display:grid;place-items:center;width:.17em;height:.17em;margin:-.085em;border-radius:50%;text-decoration:none;background:radial-gradient(circle at 35% 28%,#fff,#e8e0d4 58%,#a79d8e);box-shadow:0 0 .07em #ff4b33,inset 0 0 0 .012em #8d8374;animation:solidOrbit 7.5s linear infinite}
 .solid s:before{content:"₸";font:700 .105em/1 Onest,"Segoe UI",sans-serif;letter-spacing:0;color:#161412}.solid s{font-size:1em;color:transparent;text-indent:-9em;overflow:hidden}.solid s:before{text-indent:0;position:absolute}
 .solid s:nth-of-type(2){animation-delay:-2.5s}.solid s:nth-of-type(3){animation-delay:-5s}
-@keyframes solidOrbit{from{transform:rotateX(-24deg) rotateY(0) translateZ(.8em) rotateY(0) rotateX(24deg)}to{transform:rotateX(-24deg) rotateY(360deg) translateZ(.8em) rotateY(-360deg) rotateX(24deg)}}
+@keyframes solidOrbit{from{transform:rotateX(-24deg) rotateY(0) translateZ(.44em) rotateY(0) rotateX(24deg)}to{transform:rotateX(-24deg) rotateY(360deg) translateZ(.44em) rotateY(-360deg) rotateX(24deg)}}
 @media(max-width:800px){.traceIntro.done h1{margin:-.3em 0 .1em;color:#f7f2ea}.traceIntro.done h1 .cnt{font-size:100px!important;margin-left:.1em}.traceIntro.done>span{margin-top:.1em}.traceIntro.done p{font-size:15px;line-height:1.35}}
 /* По красному блоку пробегает свет: туда надо нажать. */
 .st-key-traceNext{position:relative;overflow:hidden}
@@ -90,3 +90,5 @@
 @media(min-width:801px) and (max-width:960px){.st-key-traceNav [data-testid=stCaptionContainer]{display:none}}
 /* Пока Streamlit меняет блоки местами, старая загрузка на миг попадает в красный блок. Не показываем её. */
 .st-key-traceNext:has([data-testid=stFileUploader]){visibility:hidden}
+/* Телефон: напоминание, что решает человек, видно и здесь. */
+@media(max-width:800px){.traceBrand span{display:block;flex:1 0 100%;margin:0;font-size:13px;line-height:1.3}}
