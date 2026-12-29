@@ -8,7 +8,7 @@
 .cueTab[aria-pressed=true],.cueTab:hover{color:var(--accent);border-bottom-color:currentColor}
 .cueTab[aria-pressed=true] span{color:var(--ink);background:var(--accent)}
 .showing .demo,.showing #nav,.showing #shortcuts,.showing #bench,.showing #riskTable,
-.showing #risks>.toolbar,.showing #risks>#cards,.showing #moreCases,.showing #extras,.showing #risks>.titleRow,
+.showing #risks>.toolbar,.showing #risks>.partHead,.showing #kinds,.showing #kindHint,.showing #story,.showing #risks>#cards,.showing #moreCases,.showing #extras,.showing #risks>.titleRow,
 .showing #quality>.titleRow,.showing #data>.titleRow,.showing #dataTable,.showing .footnote,.showing #caseActions,
 .showing #pinCase,.showing #machineCase,.showing #wallet,.showing #case .heading>.iconBtn,
 .showing .boardPin,.showing .tmHeading .bar:last-child>.btn,

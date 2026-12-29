@@ -21,8 +21,10 @@
     ["review","Центр решений",flags.review,"flag"],
     ["board","Доска расследования",flags.board,"graph"]
   ].filter(m=>m[2]);
+  const SHORT={compare:"Сравнить два перевода и увидеть причины",machine:"Один счёт сразу в нескольких делах",
+    review:"Дела, которые вы отметили",board:"Соединить дела и счета линиями"};
   const HINTS={
-    compare:"Сравните два перевода: у каждого справа причины, почему оценка такая.",
+    compare:"Сравните два перевода: у каждого написаны причины, почему оценка такая.",
     machine:"Связной — это счёт, который попал сразу в несколько дел. Нажмите «Пуск» и увидите, кем он был в каждом.",
     review:"Здесь собраны дела, которые вы отметили: статус, заметка и журнал для скачивания.",
     board:"Ваша доска с карточками: добавьте дела и счета, подвиньте и соедините линиями."};
@@ -47,8 +49,8 @@
         panel=panel===id?"":id;
         if(reviewFilter){reviewFilter="";renderCards();}
         renderLab();
-      },icon(symbol),label);
-      pressed(b,panel===id);return b;
+      },icon(symbol),span("toolText",label,make("small","",SHORT[id])));
+      b.classList.toggle("tool",true);pressed(b,panel===id);return b;
     });
     put("bench",...tabs);
     const render={compare:comparison,machine:timeline,review:decisions,board:investigation}[panel];
@@ -342,14 +344,18 @@
     $("pinCase").onclick=()=>pin("case",current.id);
     $("machineCase").hidden=!flags.time_machine||!linkers[current.focus];
     $("machineCase").onclick=()=>launch("machine",current.focus);
-    const actions=[btn("btn",()=>{const r=rows[playback.drawn];r.wallet?inspect(r.receiver):inspectTransfer(txById.get(r.id));},"Причины оценки")];
-    if(boot.key&&!current.wallets)actions.push(btn("btn",()=>{
+    const act=(label,note,symbol,fn)=>{
+      const b=btn("btn",fn,icon(symbol),span("toolText",label,make("small","",note)));
+      b.classList.toggle("tool",true);return b;
+    };
+    const actions=[act("Причины оценки","Почему риск такой","signal",()=>{const r=rows[playback.drawn];r.wallet?inspect(r.receiver):inspectTransfer(txById.get(r.id));})];
+    if(boot.key&&!current.wallets)actions.push(act("А что если?","Изменить сумму и время","again",()=>{
       const r=rows[playback.drawn];
       commit({view:"case",tryTx:r.id});
       // Ползунки нарисованы под делом, в самой странице Streamlit.
       try{parent.document.querySelector(".st-key-whatif")?.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});}catch{}
-    },"А что если?",icon("again")));
-    if(tour.available)actions.push(btn("btn",()=>tour.start(),"Расследование за минуту",icon("play")));
+    }));
+    if(tour.available)actions.push(act("Расследование за минуту","Подсказки по шагам","play",()=>tour.start()));
     const more=[];
     if(flags.board)more.push(btn("btn",()=>launch("board"),"Доска расследования",icon("graph")));
     if(flags.time_machine&&focusAccount)more.push(btn("btn",()=>launch("machine"),"Роли · "+focusAccount));

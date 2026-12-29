@@ -33,7 +33,7 @@
     function end(){at=-1;root.hidden=true;mark(null);}
     const starts=["tourData","tourRisks"].map(id=>$(id));
     for(const b of starts){b.hidden=!lesson||!!presentation?.active;b.onclick=()=>show(0);}
-    return {available:!!lesson,start:()=>show(0),end,
+    return {available:!!lesson,active:()=>at>=0,start:()=>show(0),end,
       // Человек сам ушёл в другое дело или раздел: подсказки больше не к месту.
       leave(){if(!moving&&at>=0)end();}};
   })();

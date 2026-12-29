@@ -1,0 +1,103 @@
+/* «Красный след», основа окна сайта. Опасность и действие разведены: --coral, --now, --past это схемы и риск, --act это кнопки. */
+:root[data-theme]{--mono:"IBM Plex Mono",Consolas,monospace;--font:"Onest","Segoe UI",sans-serif;--grid:transparent;--grain:transparent;--shade:none;letter-spacing:0}
+:root[data-theme] body{background:var(--bg)}
+/* Свечение убираем везде. Где оно нужно, trail_frame.css включает его сам. */
+:root[data-theme] :is(.riskTag,.pill.high,.verdict,.verdict .grade,.node,.columnInk,.chip,.cross strong,#play,.tmTransport .btn.primary,.hits i,.tmReceipt){box-shadow:none;text-shadow:none}
+:root[data-theme] :is(.plot .js-line,.weave,.tmInk,.tmPoint rect){filter:none}
+:root[data-theme] :is(.stat,.caseCard,.verdict)>.rosette{display:none}
+#filigree,.registerMarks,#shimmer{display:none}
+:root[data-theme] :is(.canvas,.tmMap,.cueCases,.boardScroll,.linkField){background:var(--map)}
+
+/* Красное это опасность: путь денег, шаг, схема. */
+:root[data-theme] .viewer{--active:var(--now)}
+:root[data-theme] .column[data-state=current]{color:var(--coral);--bar:var(--now)}
+:root[data-theme] .key span:first-child i{border-color:var(--now);border-top-width:5px;box-shadow:none}
+:root[data-theme] .key span:nth-child(2) i{border-color:var(--past);opacity:1;box-shadow:none}
+.arrows path:nth-of-type(odd){stroke-width:var(--wire,4.5)}
+.guide path.sheath{stroke-width:18!important;opacity:.16!important}
+.guide path:not(.sheath){stroke:var(--ghost);stroke-width:2.4;stroke-dasharray:3 9}
+:root[data-theme] .node{color:var(--fg);background:var(--node-bg);border:2.5px solid var(--ghost)}
+:root[data-theme] .node .rim{display:none}
+:root[data-theme] .node[data-state=past]{border-color:var(--past);color:var(--past)}
+:root[data-theme] .node[data-state=from]{border-color:var(--now);color:var(--now);background:var(--map)}
+:root[data-theme] .node[data-state=to]{border-color:var(--now);background:var(--now);color:var(--nowInk)}
+:root[data-theme] .nodeText,:root[data-theme] .node[data-state=to] .nodeText{color:var(--fg);text-shadow:none}
+.nodeText small{font-size:14px!important}
+.ping:before,.ping:after{border-color:var(--now);box-shadow:none}
+.tenge{color:inherit}
+.ember:first-child{box-shadow:0 0 0 5px color-mix(in srgb,var(--now) 30%,transparent)!important}
+
+/* Одна главная кнопка на экране: цвет действия. */
+:root[data-theme] :is(.btn.primary,#play){background:var(--act);color:var(--actInk);border-color:var(--act)}
+:root[data-theme] #play{height:54px;width:auto;min-width:148px;padding:0 22px;font-size:18px;font-weight:750}
+:root[data-theme] #play:not([aria-pressed=true]){animation:inviteV 1.6s ease-in-out infinite}
+@keyframes inviteV{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--act) 28%,transparent)}}
+:root[data-theme] .chip[aria-pressed=true]{background:var(--act);color:var(--actInk);border-color:var(--act)}
+:root[data-theme] .chip[aria-pressed=true] :is(.ico,b){color:inherit}
+:root[data-theme] #time::-webkit-slider-runnable-track{height:6px;background:linear-gradient(to right,var(--now) var(--pct),var(--border) var(--pct))}
+:root[data-theme] #time::-webkit-slider-thumb{background:var(--now);box-shadow:0 0 0 4px color-mix(in srgb,var(--now) 25%,transparent);margin-top:-5px}
+:root[data-theme] #ticks button.done:before{background:var(--now)}
+:root[data-theme] #ticks button.active{color:var(--coral)}
+:root[data-theme] :is(.sceneModes,.lens) button[aria-pressed=true]{background:var(--fg);color:var(--panel);box-shadow:none}
+:root[data-theme] :is(.sceneModes,.lens){background:var(--field)}
+
+/* Хронология: та же панель, текущий шаг красный. */
+:root[data-theme] .history{--paper:var(--panel);background:var(--panel);color:var(--fg);--selection:var(--warning);--inverse:var(--fg);--stamp:var(--coral);border:1px solid var(--line);border-left:0}
+:root[data-theme] .history:before,.serial #bars{display:none}
+:root[data-theme] .step{--accent:var(--now)}
+:root[data-theme] .step[aria-current]{background:var(--warning);color:var(--fg);box-shadow:inset 5px 0 0 var(--now)}
+:root[data-theme] .step[aria-current] .stepNum{background:var(--now);color:var(--nowInk);border-color:var(--now);transform:none}
+:root[data-theme] .step.done .stepNum{background:transparent;color:var(--past);border-color:var(--past)}
+:root[data-theme] .step[aria-current] :is(time,.ends){color:var(--fg)}
+.serial,.eyebrow,.meta,#counter{font-size:14px!important;letter-spacing:0!important;text-transform:none!important}
+
+/* Точки проверки: закрашена, значит программа нашла. */
+:root[data-theme] .hits i.hit{background:var(--now);border-color:var(--now)}
+:root[data-theme] .hits i:not(.hit){border-color:var(--dim);border-style:dashed}
+.meter{background:var(--track)!important;height:10px!important}.meter i{background:var(--now)!important}
+.stat progress{background:var(--track)!important;height:12px!important}
+.stat progress::-webkit-progress-bar{background:var(--track)}.stat progress::-webkit-progress-value{background:var(--act)}
+
+/* Карточка: схема рисуется сама, потом по ней бежит монета. */
+#cards .spark{color:var(--now)}
+#cards .spark path{stroke-width:var(--thread,3.4);opacity:1}
+#cards .spark path:not(.run){stroke-dasharray:1 1.2;animation:drawLine .55s ease-out both;animation-delay:calc(var(--i)*70ms + .35s)}
+#cards .spark path:not(.run):nth-of-type(2){animation-delay:calc(var(--i)*70ms + .5s)}
+#cards .spark path:not(.run):nth-of-type(3){animation-delay:calc(var(--i)*70ms + .65s)}
+#cards .spark path:not(.run):nth-of-type(n+4){animation-delay:calc(var(--i)*70ms + .8s)}
+@keyframes drawLine{from{stroke-dashoffset:1.1}to{stroke-dashoffset:0}}
+#cards .spark circle{fill:var(--dotfill,var(--panel));stroke-width:3;r:7px}
+#cards .spark circle:first-of-type{fill:currentColor}
+#cards .spark path.run{stroke:var(--coin);stroke-width:8;opacity:1;stroke-dasharray:.02px 99px}
+#cards .caseMeta{font-size:14px;color:var(--muted)}
+#cards .factLine:last-child{color:var(--accent);font-weight:700}
+.storyWire{background:radial-gradient(circle,var(--now) 2.4px,transparent 2.9px) 0 50%/12px 6px repeat-x!important}
+.storyWire i{width:28px!important;height:28px!important;top:-2px!important;background:var(--coin)!important;color:var(--coinInk)!important;box-shadow:none!important;font-size:16px!important}
+.storyStep strong{letter-spacing:-.01em}
+.riskTag{font-size:14px!important}
+.titleRow{min-height:0!important;padding:14px 0 16px!important}
+.partHead{border-top-width:2px!important}
+#tour{border-color:var(--accent)!important}
+
+@media(max-width:740px){
+ .storyWire{background:radial-gradient(circle,var(--now) 2.2px,transparent 2.7px) 50% 0/6px 10px repeat-y!important}
+ .storyWire i{width:22px!important;height:22px!important;font-size:13px!important;top:auto!important}
+ .tools .iconBtn,.iconBtn.box,.transport .iconBtn{width:44px!important;height:44px!important}
+ .sceneModes button,.lens button,.switch button{min-height:44px!important}
+ #cards .caseMeta,#cards .factLine:last-child{font-size:14px!important}
+ #cards .factLine:last-child .ico{width:30px;height:30px}
+ .toolText small,.legend{font-size:14px!important}
+ .legend .key{flex-wrap:wrap}
+ :root[data-theme] #play{min-width:130px}
+ .speed select{height:44px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #cards .spark path,.ping,:root[data-theme] #play,.wheel i{animation:none!important}
+ *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+:root[data-theme] .step[aria-current] .stepNum{animation:none}
+/* Включённый инструмент: текст всегда читается. */
+:root[data-theme] #bench .btn.tool[aria-pressed=true]{background:var(--tone)!important;color:var(--fg)!important;border-color:var(--act)!important;box-shadow:none!important}
+:root[data-theme] #bench .btn.tool[aria-pressed=true] :is(small,.ico){color:var(--fg)!important}
+:root[data-theme] .switch{background:var(--field)}
+:root[data-theme] :is(#extras,#risks,#quality,dialog) details>summary{color:var(--accent)}

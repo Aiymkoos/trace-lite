@@ -26,9 +26,11 @@ def fonts(inline=True):
 
 def bundle(data=None, *, show=False):
     css = "\n".join(map(asset, ("design.css", "features.css", "time_machine.css", "presentation.css", "finder.css",
-                                "neon.css", "cyber.css", "links.css")))
+                                "neon.css", "cyber.css", "links.css", "story.css",
+                                "trail_base.css", "trail_frame.css")))
     player = "\n".join(map(asset, ("playback.js", "links.js", "time_machine.js", "trail.js", "engraving.js",
                                   "workspace.js", "bridge.js")))
+    player = player.replace("// __STORY__", asset("story.js"))
     player = player.replace("// __TOOLS__", asset("tools.js"))
     player = player.replace("// __PRESENTATION__", asset("presentation.js"))
     player = player.replace("// __LINKS__", asset("links_view.js"))

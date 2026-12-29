@@ -6,6 +6,7 @@ from tracelite.words import plural
 from ui import backend, config, component, panels, render
 
 VIEWS = {"data": "Данные", "risks": "Риски", "case": "Дело", "quality": "Качество"}
+STEPS = {"data": "загрузить выписку", "risks": "найти опасное", "case": "увидеть путь денег", "quality": "проверить точность"}
 
 
 def open_file(source, name="transactions.csv"):
@@ -39,13 +40,15 @@ def start_screen():
             found, total = len(state.dataset.result.cases), len(state.dataset.result.tx)
             high = int((state.dataset.result.tx["risk_score"] >= HIGH_FROM).sum())
             what = plural(found, "дело", "дела", "дел")
+            # Объёмное число: 16 слоёв друг за другом, каждый на шаг глубже. Вокруг летают три монеты.
+            solid = "".join(f'<u style="--z:{k}"></u>' for k in range(16)) + "<s>₸</s>" * 3
             st.html(f"""<div class="traceIntro done"><span>ВЫПИСКА РАЗОБРАНА</span>
-            <h1>{found} {what}</h1>
-            <p>Переводов: {total}, с&nbsp;высоким риском: {high}. Каждая точка это один перевод.</p>
+            <h1><span class="cnt" style="--to:{found}"><i>{found}</i><b class="solid" aria-hidden="true">{solid}</b></span> <b class="what">{what}</b></h1>
+            <p>Дело — это переводы, похожие на одну схему. Переводов: {total}, с&nbsp;высоким риском: {high}.</p>
             </div>""")
         else:
             st.html("""<div class="traceIntro"><span>АНАЛИЗ ПЕРЕВОДОВ</span>
-            <h1>Куда ушли деньги?</h1>
+            <h1>Куда ушли <em>деньги?</em></h1>
             <p>Мошенники прячут украденное: гонят деньги через чужие счета. Загрузите выписку, и TRACE Lite покажет весь путь.</p>
             </div>""")
         component.show_network()
@@ -55,10 +58,27 @@ def start_screen():
         return st.button("Демо-данные", type="primary", key="try_demo")
 
 
+def next_step():
+    """После загрузки сразу видно, что делать дальше."""
+    found = len(st.session_state.dataset.result.cases)
+    text = ("Посмотрите самые опасные дела. Программа уже поставила их первыми." if found else
+            "Подозрительных схем не нашлось. Посмотрите список переводов и их оценки.")
+    fresh = " fresh" if st.session_state.pop("just_opened", False) else ""
+    with st.container(key="traceNext"):
+        words, button = st.columns([3, 1], vertical_alignment="center")
+        words.html(f'<div class="nextWords{fresh}"><b>Что дальше?</b><p>{text}</p></div>')
+        if button.button("Смотреть опасные дела" if found else "Смотреть переводы", type="primary",
+                         width="stretch", key="go_risks"):
+            st.session_state.pending = "risks"
+            st.rerun()
+
+
 def upload():
     initial = "dataset" not in st.session_state
     demo = start_screen()
-    with st.container(key="traceImport"):
+    if not initial:
+        next_step()
+    with st.container(key="traceImport") if initial else st.expander("Открыть другую выписку"):
         col, extra = st.columns([4, 1])
         with col:
             source = st.file_uploader("Выписка с переводами · CSV", type="csv", key="upload")
@@ -68,8 +88,6 @@ def upload():
         # Слева и ниже: после загрузки экран сдвигается, и второй щелчок не должен попасть в демо.
         if not initial:
             demo = st.button("Демо-данные")
-        if st.session_state.pop("just_opened", False):
-            st.success("Выписка загружена. Выберите раздел «Риски».")
     if demo:
         open_file(backend.DEMO)
     elif submit and source is not None:
@@ -79,7 +97,8 @@ def upload():
 def run():
     st.set_page_config("TRACE Lite · " + config.TEAM, page_icon="↗", layout="wide")
     state = st.session_state
-    st.html("<style>" + render.fonts(inline=False) + render.asset("shell.css") + render.asset("neon.css") + "</style>" + """
+    st.html("<style>" + render.fonts(inline=False) + render.asset("shell.css") + render.asset("neon.css") +
+            render.asset("trail_shell_base.css") + render.asset("trail_shell.css") + "</style>" + """
         <div class="traceBrand"><b>TRACE Lite</b><small>404 syndicate</small>
         <span>Оценка — подсказка. Решение принимает человек.</span></div>""")
     if "pending" in state:
@@ -87,7 +106,7 @@ def run():
     views = [v for v in VIEWS if config.QUALITY or v != "quality"]
     with st.container(key="traceNav"):
         view = st.radio("Раздел", views, format_func=VIEWS.get, horizontal=True,
-                        key="view", label_visibility="collapsed")
+                        captions=[STEPS[v] for v in views], key="view", label_visibility="collapsed")
     if view != "data":
         state.pop("just_opened", None)
     # Всё, что бывает над окном, лежит в одном блоке. Так окно не меняет место, и браузер не загружает его заново.

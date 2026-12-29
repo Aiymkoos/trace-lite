@@ -49,6 +49,11 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     file:"M5 3h10l4 4v14H5ZM9 11h6m-6 5h6",
     circle:"M20 5v5h-5M4 19v-5h5M5 9A8 8 0 0 1 20 10M4 14a8 8 0 0 0 15 1",
     chain:"M3 18h4l8-12h6M7 6h-4m18 12h-4",
+    gather:"M3 4l8 8M3 12h8M3 20l8-8m0 0h9m-4-4 4 4-4 4",
+    loop:"M4 13a8 8 0 0 1 14-6l2 2M20 4v5h-5M20 11a8 8 0 0 1-14 6l-2-2M4 20v-5h5",
+    steps:"M3 5h18M5 20v-9m5 9v-9m5 9v-9m5 9v-9",
+    spike:"M3 20h18M5 20v-4m5 4v-3m5 3V3m0 0-3 3m3-3 3 3m1 14v-4",
+    pins:"M10 8c0 3-3 6-3 6s-3-3-3-6a3 3 0 0 1 6 0ZM20 14c0 3-3 6-3 6s-3-3-3-6a3 3 0 0 1 6 0ZM8 18h4",
     fan:"M3 12h17M6 12l9-8h5M6 12l9 8h5"
   };
   function svg(tag, attrs={}) {
@@ -160,9 +165,9 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   });
   const colors = () => {
     const css=getComputedStyle(root);
-    return Object.fromEntries(["accent","past","violet"].map(k=>[k,css.getPropertyValue("--"+k).trim()]));
+    return Object.fromEntries(["accent","past","violet"].map(k=>[k,css.getPropertyValue("--"+(k==="accent"?"now":k)).trim()]));
   };
-  const activeColor = isWallet => isWallet ? "var(--violet)" : "var(--accent)";
+  const activeColor = isWallet => isWallet ? "var(--violet)" : "var(--now)";
   const doneColor = isWallet => isWallet ? "var(--violet)" : "var(--past)";
   const circleIcon = role => ({"источник":"bank","посредник":"exchange","получатель":"receive","кошелёк":"wallet"}[role]||"graph");
 
@@ -393,6 +398,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const OWN={"Круг":"Деньги вернулись к отправителю через чужие счета. Обычная оплата так не возвращается.",
     "Два города":"Один счёт за минуты сработал в двух далёких городах. Человек так быстро не доедет."};
   function ownTag(kind){const tag=span("ownTag","Наш признак");tag.title=OWN[kind];return tag;}
+  // __STORY__
   const ownOf=tx=>tx.cases.map(id=>jumpTo(id)?.title).find(kind=>OWN[kind]);
   function markButtons(){
     const saved=current && marked(current);
@@ -427,6 +433,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     $("choose").setAttribute("aria-label",item.title+" · Выбрать другое дело");
     $("review").hidden=$("marked").hidden=!demo.review;
     markButtons();
+    printStory(item);
     $("wallet").hidden=!cases.some(c=>c.id===item.id && c.wallets);
     pressed($("wallet"),!!item.wallets);
     $("walletKey").hidden=!item.wallets;
@@ -476,7 +483,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     updatePlayer(playback);
     if(!prepareOnly){
       resize(true);
-      if(step>0)beam(step,playback.delay);
+      if(step>0)beam(step,playback.delay);else autoplay();
     }
   }
   // Остальные экраны используют те же записи. В HTML нет детекции и расчёта риска.
@@ -513,7 +520,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(next==="quality")presentation?.switchTo("quality");
     if(next==="data")presentation?.switchTo("overview");
     commit({txId:rows[selectedStep]?.id});
-    if(next==="case" && playback && drawn>=0)requestAnimationFrame(()=>resize());
+    if(next==="case" && playback && drawn>=0){requestAnimationFrame(()=>resize());autoplay();}
     document.querySelector("main").scrollTop=0;
     window.scrollTo(0,0);
     if(boot.key&&!syncing)$(next).scrollIntoView({block:"start"});
@@ -688,19 +695,26 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   function renderRisks(){
     markButtons();
     renderLab();
+    renderKinds();
     renderCards();
   }
   function renderCards(){
     const query=$("caseQuery").value.trim().toLowerCase();
-    const list=bankCases.filter(c=>(!markOnly||marked(c)) && (!reviewFilter||reviews[c.id]?.status===reviewFilter)
+    const list=bankCases.filter(c=>(!kind||c.title===kind) && (!markOnly||marked(c)) && (!reviewFilter||reviews[c.id]?.status===reviewFilter)
       && [c.id,c.name,...Object.keys(c.roles),...c.rows.map(t=>t.id)].join(" ").toLowerCase().includes(query));
     put("caseCount","Дела · "+list.length+(reviewFilter?" · "+reviewFilter:""));
-    const items=list.map(c=>{
-      const meta=div("caseMeta",span("",c.date),span("",c.duration),span("","Счетов · "+c.accounts));
-      const item=btn("card caseCard",()=>openCase(c),div("factLine",span("",c.id,...(OWN[c.title]?[ownTag(c.title)]:[])),riskTag(c)),
-        Engraving.radar(true),
-        div("caseHeading",make("strong","",c.title),span("caseValue",c.total)),spark(c),meta,
-        div("factLine",reviews[c.id]?.status||"Открыть дело",icon("arrow")));
+    // Суммы на первых карточках считаются от нуля.
+    const items=list.map((c,i)=>{
+      const meta=div("caseMeta",span("","Дело "+c.id),span("",c.date),span("",c.duration));
+      const meter=span("meter",make("i",""));meter.style.setProperty("--rate",c.score+"%");
+      const sum=span("caseValue",c.total);
+      if(i<6)countUp(sum);
+      const item=btn("card caseCard",()=>openCase(c),
+        div("cardTop",badge(c),make("strong","",c.title),...(OWN[c.title]?[ownTag(c.title)]:[]),sum),
+        make("p","cardWords",cardWords(c)),spark(c),
+        div("cardRisk",riskTag(c),meter),meta,
+        div("factLine",reviews[c.id]?.status||"Смотреть путь денег",icon("arrow")));
+      item.style.setProperty("--i",String(i%6));
       return item;
     });
     const batch=6;
@@ -751,7 +765,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const head=make("thead","",make("tr","",...fields.map(k=>make("th","",k))));
     const body=make("tbody");
     const records=[fields];
-    let count=0;const per=10;
+    let count=0;const per=10;body.style.setProperty("--from",String(page*per));
     function add(parts){
       count++;
       const row=make("tr","",...parts.map((part,i)=>{
@@ -803,9 +817,20 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const q=quality;
     if(!q){document.querySelector('[data-screen="quality"]').hidden=true;return;}
     const pct=n=>n==null?"—":(100*n).toLocaleString("ru-RU",{maximumFractionDigits:1})+" %";
-    const metrics=div("stats qualityStats",stat("Найдено",q.found+" из "+q.total,"check"),
-      stat("Ложные тревоги",String(q.false_alarms),"flag"),stat("Точность",pct(q.precision),"chart",q.precision),
-      stat("Полнота",pct(q.recall),"signal",q.recall));
+    const near=n=>Math.round(100*n);
+    const noted=(block,text)=>{block.append(make("p","statNote",text));return block;};
+    const metrics=div("stats qualityStats",noted(stat("Найдено",q.found+" из "+q.total,"check"),"Столько подозрительных переводов программа нашла сама."),
+      noted(stat("Ложные тревоги",String(q.false_alarms),"flag"),"Обычные переводы, которые она отметила зря."),
+      noted(stat("Точность",pct(q.precision),"chart",q.precision),q.precision==null?"Тревог не было.":"Из 100 тревог верных примерно "+near(q.precision)+"."),
+      noted(stat("Полнота",pct(q.recall),"signal",q.recall),q.recall==null?"Подозрительных переводов в файле нет.":"Из 100 подозрительных находит примерно "+near(q.recall)+"."));
+    // Каждая точка это один подозрительный перевод из проверки: горит, если программа его нашла.
+    const dots=[];
+    if(q.total>0&&q.total<=400)for(let i=0;i<q.total;i++){
+      const dot=make("i",i<q.found?"hit":"");dot.style.setProperty("--i",String(i));dots.push(dot);
+    }
+    const field=dots.length?[div("card panel hitPanel",div("",make("h2","","Что нашла программа"),
+      make("p","muted","Одна точка — один подозрительный перевод. Горит — нашла, пустая — пропустила.")),
+      div("hits",...dots))]:[];
     const details=div("card panel",make("h2","","Ошибки на проверке"));
     const table=make("table"),body=make("tbody");
     table.append(make("thead","",make("tr","",...["Тип","Операция","Данные и причины"].map(h=>make("th","",h)))),body);
@@ -816,7 +841,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const caveats=div("card panel",make("h2","","Ограничения"),
       ...q.limitations.map(item=>div("fact",make("p","",item))),
       note("Учебная выборка","Показатели относятся только к загруженной выборке с разметкой."));
-    put("results",metrics,div("qualityBody",details,caveats));
+    put("results",metrics,...field,div("qualityBody",details,caveats));
   }
   function focusMode(value){
     document.body.classList.toggle("focus",value);
@@ -935,6 +960,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     syncing=true;
     if(wanted){jumped=jump.click;openCase(wanted,0,true);}
     changeScreen(view);
+    // Меню на телефоне всегда внизу экрана: новый раздел открываем с начала, а не с середины.
+    try{parent.document.querySelector("[data-testid=stMain]")?.scrollTo({top:0});}catch{}
     syncing=false;
   };
 };

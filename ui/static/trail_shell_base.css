@@ -1,0 +1,49 @@
+/* «Красный след», основа оболочки: цвета берём из переменных в trail_shell.css. */
+@property --cnt{syntax:"\3c integer>";inherits:false;initial-value:0}
+.cnt{--cnt:var(--to);counter-reset:cnt var(--cnt);animation:cntUp 1.5s cubic-bezier(.2,.8,.2,1) both}
+.cnt:before{content:counter(cnt)}
+.cnt i{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@keyframes cntUp{from{--cnt:0}to{--cnt:var(--to)}}
+.traceIntro em{font-style:normal}
+.traceBrand b,.traceBrand small,.traceBrand span{color:var(--t)}
+.traceBrand small,.traceBrand span{color:var(--t2)}
+.st-key-traceNav [role=radiogroup]{border-bottom-color:var(--ln)}
+.st-key-traceNav label[data-baseweb=radio]{color:var(--t)}
+.st-key-traceNav label[data-baseweb=radio] [data-testid=stCaptionContainer] p{color:var(--t2)}
+.st-key-traceNav label[data-baseweb=radio]:before{border-color:var(--ln);color:var(--t)}
+.st-key-traceNav label[data-baseweb=radio]:hover{color:var(--t);background:var(--hov)}
+.st-key-traceNav label[data-baseweb=radio]:has(input:checked),.st-key-traceNav label[data-baseweb=radio]:has(input:checked) [data-testid=stCaptionContainer] p{color:var(--onT)}
+.st-key-traceNav label[data-baseweb=radio]:has(input:checked){background:var(--on)}
+.st-key-traceNav label[data-baseweb=radio]:has(input:checked):before{background:var(--act);border-color:var(--act);color:var(--actInk);box-shadow:none}
+.st-key-traceNav label[data-baseweb=radio]:after{background:var(--act);box-shadow:none}
+.st-key-traceNav label[data-baseweb=radio]:has(input:focus-visible){outline-color:var(--act)}
+@keyframes nextStep{50%{border-color:var(--act);color:var(--t);box-shadow:0 0 0 7px color-mix(in srgb,var(--act) 28%,transparent)}}
+@keyframes nextGlow{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--act) 28%,transparent)}}
+.st-key-traceLanding{background:var(--sheet);border-color:var(--ln)}
+.traceIntro h1{color:var(--t)}.traceIntro p{color:var(--t2)}.traceIntro span{color:var(--t2)}
+.traceIntro>span{letter-spacing:.04em;font-size:15px}
+.traceIntro.done h1{color:var(--big,var(--t))}.traceIntro h1 .cnt{color:inherit;font:inherit;letter-spacing:inherit}
+.st-key-traceLanding button[kind=primary],.st-key-traceNext button,.st-key-traceImport button[kind=primary]{background:var(--act)!important;color:var(--actInk)!important;border-color:var(--act)!important;box-shadow:none}
+.st-key-traceLanding button[kind=primary]{animation:nextGlow 2s ease-in-out infinite}
+.st-key-traceLanding button[kind=primary]:hover,.st-key-traceNext button:hover{filter:brightness(1.07)}
+.st-key-traceLanding button[kind=primary]:after,.st-key-traceNext button:after{animation:goOn 1.3s ease-in-out infinite}
+@keyframes goOn{50%{transform:translateX(7px)}}
+.st-key-traceNext{background:var(--sheet);border:1px solid var(--ln);border-left:6px solid var(--act)}
+.nextWords b{color:var(--t)}.nextWords p{color:var(--t2)}
+[data-testid=stFileUploaderDropzone]{background:var(--sheet);border-color:var(--ln)}
+[data-testid=stFileUploaderDropzone]:before{color:var(--t2)}
+.st-key-traceTop [data-testid=stAlertContentInfo]{color:var(--t)}
+.st-key-whatif{background:var(--sheet);border-color:var(--ln)}
+.tryHead b{background:var(--hov);color:var(--t)}.tryHead p,.trySide small,.trySide em,.trySide span,.tryWait{color:var(--t2)}
+.trySide{background:var(--hov);border-color:var(--ln);--risk:var(--t)}.trySide[data-level=высокий]{--risk:var(--red)}.trySide[data-level=средний]{--risk:var(--mid)}
+.trySide span{color:var(--t)}
+[data-testid=stPlotlyChart] .points path{filter:none!important}
+@media(max-width:800px){.st-key-traceNav{background:var(--bar);border-top-color:var(--ln);box-shadow:0 -6px 18px #0003;backdrop-filter:none}
+ .st-key-traceNav label[data-baseweb=radio] p{font-size:14px}
+ .st-key-traceNext button{min-height:56px}}
+@media(prefers-reduced-motion:reduce){.cnt,.st-key-traceNext *,.st-key-traceLanding *{animation:none!important}}
+@media(min-width:801px){
+ .st-key-traceNav,.st-key-traceNav [data-testid=stElementContainer],.st-key-traceNav [data-testid=stRadio],.st-key-traceNav [role=radiogroup]{width:100%!important;max-width:none!important}
+ .st-key-traceNav [role=radiogroup]{display:flex;flex-wrap:nowrap;align-items:stretch;gap:10px}
+}
+.st-key-traceNav [data-testid=stCaptionContainer] p{white-space:nowrap}

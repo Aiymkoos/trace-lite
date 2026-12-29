@@ -1,7 +1,7 @@
 /* Переключатель «Путь денег / Связи счёта» и граф связей. */
 .lens{display:flex;gap:0;margin:0 0 12px;border:1px solid var(--border);border-radius:4px;width:max-content;max-width:100%;background:var(--panel)}
 .lens button{padding:11px 22px;font:600 16px var(--font);color:var(--muted);border-radius:3px;gap:10px}
-.lens button[aria-pressed=true]{background:var(--tone);color:var(--accent);box-shadow:inset 0 0 0 1px #ffb02e80}
+.lens button[aria-pressed=true]{background:var(--tone);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 50%,transparent)}
 .lens button:hover{color:var(--fg)}
 .links{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,23vw,360px);min-height:var(--min-h);border:1px solid var(--line);border-radius:var(--round);overflow:hidden;background:var(--panel)}
 .linkField{position:relative;display:flex;flex-direction:column;min-width:0;isolation:isolate;background:
@@ -13,17 +13,17 @@
 #linkStage{position:relative;flex:1;min-height:430px;overflow:hidden}
 #linkCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #linkNodes{position:absolute;inset:0}
-.lnNode{position:absolute;left:0;top:0;width:0;height:0;padding:0;overflow:visible;will-change:transform;--c:#7fa9b8;--s:15px;transition:none}
+.lnNode{position:absolute;left:0;top:0;width:0;height:0;padding:0;overflow:visible;will-change:transform;--c:#96928c;--s:15px;transition:none}
 .lnNode:active:not(:disabled){scale:1}
-.lnNode[data-kind=high]{--c:#ff6b84;--s:24px}
-.lnNode[data-kind=mid]{--c:#ffd166;--s:21px}
+.lnNode[data-kind=high]{--c:#ff4b33;--s:24px}
+.lnNode[data-kind=mid]{--c:#ffb02e;--s:21px}
 .lnDot{position:absolute;left:calc(var(--s)/-2);top:calc(var(--s)/-2);width:var(--s);height:var(--s);border-radius:50%;background:var(--c);border:2px solid var(--map);transition:scale .18s,opacity .2s}
 .lnDot:after{content:"";position:absolute;inset:-9px;border-radius:50%}
 .lnNode[data-kind=mid] .lnDot{border-radius:3px;rotate:45deg}
-.lnNode[data-kind=high] .lnDot{box-shadow:0 0 16px #ff6b8499}
+.lnNode[data-kind=high] .lnDot{box-shadow:0 0 16px color-mix(in srgb,var(--coral) 0%,transparent)}
 .lnNode.chosen{--s:42px;z-index:3}
 .lnNode.chosen .lnDot{border:3px solid #fff}
-.lnName{position:absolute;white-space:nowrap;font:600 13px/1.2 var(--mono);color:var(--fg);padding:2px 5px;border-radius:3px;background:#111f28cc;opacity:0;transition:opacity .18s;pointer-events:none}
+.lnName{position:absolute;white-space:nowrap;font:600 13px/1.2 var(--mono);color:var(--fg);padding:2px 5px;border-radius:3px;background:color-mix(in srgb,var(--map) 88%,transparent);opacity:0;transition:opacity .18s;pointer-events:none}
 .lnNode.named .lnName,.lnNode:hover .lnName,.lnNode:focus-visible .lnName{opacity:1}
 .lnNode.chosen .lnName{font-size:16px;color:var(--accent)}
 .lnNode[data-side=above] .lnName{left:0;bottom:calc(var(--s)/2 + 4px);transform:translateX(-50%)}
@@ -37,8 +37,8 @@
 .looking .lnNode:not(.dim) .lnName{opacity:1}
 .linkFoot{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;padding:0 20px 14px;font-size:14px;color:var(--muted);z-index:2}
 .linkFoot span{display:inline-flex;align-items:center;gap:8px}
-.linkFoot i{width:12px;height:12px;border-radius:50%;background:#7fa9b8}
-.linkFoot .high i{background:#ff6b84}.linkFoot .mid i{background:#ffd166;border-radius:2px;rotate:45deg}
+.linkFoot i{width:12px;height:12px;border-radius:50%;background:#96928c}
+.linkFoot .high i{background:#ff4b33}.linkFoot .mid i{background:#ffb02e;border-radius:2px;rotate:45deg}
 #linkHint{flex-basis:100%;margin:0;font-size:14px}
 #linkNone{position:absolute;inset:auto 20px 20px;z-index:3}
 #linkInfo{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:20px;border-left:1px solid var(--line)}
@@ -63,13 +63,13 @@
 }
 
 /* Метка «Наш признак» и строка с объяснением. */
-.ownTag{display:inline-block;margin-left:10px;padding:3px 8px;border:1px solid #cf8dff80;border-radius:3px;color:#dcb0ff;background:#2a1a38;font:600 13px/1.3 var(--mono);white-space:nowrap}
+.ownTag{display:inline-block;margin-left:10px;padding:3px 8px;border:1px solid var(--border);border-radius:3px;color:var(--fg);background:var(--field);font:600 13px/1.3 var(--mono);white-space:nowrap}
 .line .ownTag{margin-left:0}.why .ownTag{margin:4px 0 0;justify-self:start}
 .lensRow{display:flex;align-items:center;gap:10px 22px;flex-wrap:wrap;margin:0 0 12px}.lensRow .lens{margin:0}
-#ownNote{flex:1 1 320px;margin:0;font-size:16px;line-height:1.4;color:var(--muted)}#ownNote b{color:#dcb0ff}
+#ownNote{flex:1 1 320px;margin:0;font-size:16px;line-height:1.4;color:var(--muted)}#ownNote b{color:var(--fg)}
 #benchHint{margin:-6px 0 16px;font-size:16px;color:var(--muted)}
 /* Подсказки «Расследование за минуту». */
-#tour{display:flex;align-items:center;gap:14px 22px;padding:14px 18px;margin:0 0 12px;border:1px solid #ffb02e80;border-left:4px solid var(--accent)}
+#tour{display:flex;align-items:center;gap:14px 22px;padding:14px 18px;margin:0 0 12px;border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);border-left:4px solid var(--accent)}
 #tour[hidden]{display:none}
 .tourStep{font:600 15px var(--mono);color:var(--accent);white-space:nowrap}
 .tourText{flex:1 1 340px}.tourText strong{font:600 19px/1.2 var(--book);display:block;margin-bottom:3px}

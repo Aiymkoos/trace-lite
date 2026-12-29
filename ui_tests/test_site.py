@@ -1,3 +1,4 @@
+import re
 import pytest
 from streamlit.testing.v1 import AppTest
 from ui import backend
@@ -105,7 +106,7 @@ def test_upload_recovery_and_new_session(monkeypatch, sample):
     assert app.session_state.annotations == {} and app.session_state.revision == 2
     page = "".join(h.proto.body for h in app.get("html"))
     assert "Переводов: 1," in page and "27 дел" not in page      # наверху числа новой выписки, а не прошлой
-    assert app.success
+    assert any(b.label == "Смотреть переводы" for b in app.button)      # дел нет, но понятно, что делать дальше
     assert app.session_state.selected is None and app.session_state.pdf is None
 
 
@@ -123,13 +124,14 @@ def test_template_is_labelled(monkeypatch):
 def test_first_screen_and_navigation():
     app = AppTest.from_file("app.py", default_timeout=45).run()
     markup = "".join(h.proto.body for h in app.get("html"))
-    assert "Куда ушли деньги?" in markup
+    # Одно слово в заголовке выделено цветом, поэтому сравниваем текст без тегов.
+    assert "Куда ушли деньги?" in re.sub("<[^>]+>", "", markup)
     assert "Перетащите CSV сюда" in markup and "Выбрать файл" in markup
     assert "stAppDeployButton" in markup and "traceNav" in markup
     assert app.button[0].label == "Демо-данные"
     app.button[0].click().run()
     assert not app.exception
-    assert "Куда ушли деньги?" not in "".join(h.proto.body for h in app.get("html"))
+    assert "Куда ушли деньги?" not in re.sub("<[^>]+>", "", "".join(h.proto.body for h in app.get("html")))
     assert app.session_state["revision"] == 1
 
 

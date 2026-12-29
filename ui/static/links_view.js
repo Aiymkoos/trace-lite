@@ -1,7 +1,7 @@
   // «Связи счёта» на весь стол дела. Линии и огоньки рисует canvas, счета остаются кнопками:
   // до них можно дойти клавишей Tab.
   const linkData=Links.model(operations,accounts,demo.shops||[],demo.graphLimit||40);
-  const RISK_COLORS={high:"#ff6b84",mid:"#ffd166",low:"#7fa9b8",calm:"127,169,184",risky:"255,107,132"};
+  const RISK_COLORS={high:"#ff4b33",mid:"#ffb02e",low:"#96928c",calm:"150,146,140",risky:"255,75,51"};
   const links=(()=>{
     const host=$("links"),stage=$("linkStage"),canvas=$("linkCanvas"),layer=$("linkNodes");
     const pen=canvas.getContext?.("2d")||null;
@@ -115,7 +115,7 @@
         if(c.d<34)continue;
         const mine=!hover||l.source===hover||l.target===hover;
         const alpha=(l.risky?.92:hover&&mine?.85:.34)*(mine?1:.12)*grown;
-        g.strokeStyle="rgba("+(l.risky?RISK_COLORS.risky:hover&&mine?"163,211,228":RISK_COLORS.calm)+","+alpha+")";
+        g.strokeStyle="rgba("+(l.risky?RISK_COLORS.risky:hover&&mine?"246,244,241":RISK_COLORS.calm)+","+alpha+")";
         g.fillStyle=g.strokeStyle;g.lineWidth=l.risky?2.2:hover&&mine?1.8:1;
         g.beginPath();g.moveTo(...c.p);g.quadraticCurveTo(...c.m,...c.q);g.stroke();
         const angle=Math.atan2(c.q[1]-c.m[1],c.q[0]-c.m[0]),s=l.risky?9:6;
@@ -155,7 +155,7 @@
         for(const lag of [0,.22]){
           const k=Math.max(0,Math.min(1,(t-lag)/(1-lag)));
           if(!k)continue;
-          pen.strokeStyle="rgba(37,244,200,"+.55*(1-k)+")";pen.lineWidth=1.6;
+          pen.strokeStyle="rgba(255,75,51,"+.55*(1-k)+")";pen.lineWidth=1.6;
           pen.beginPath();pen.arc(home.x,home.y,24+k*Math.min(W,H)*.46,0,7);pen.stroke();
         }
         if(t===1)pulse=0;

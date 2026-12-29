@@ -1,0 +1,90 @@
+/* «Красный след», оболочка: почти чёрный фон, красно-оранжевые схемы, светлая кнопка действия.
+   Первый экран: огромная тонкая цифра и точечный растр. «Что дальше?»: один сплошной блок. */
+.stApp{--t:#f7f2ea;--t2:#cbc6be;--ln:#47474d;--hov:#26262a;--on:#f7f2ea;--onT:#161412;--act:#f7f2ea;--actInk:#161412;--sheet:#19191c;--bar:#111113;--big:#ff4b33;--red:#ff7058;--mid:#ffc35c}
+.traceBrand b{color:#fff}.traceBrand b:before{content:"";display:inline-block;width:12px;height:12px;margin-right:10px;border-radius:50%;background:#ff4b33;animation:beat 1.6s ease-in-out infinite}
+@keyframes beat{50%{box-shadow:0 0 0 7px #ff4b3340}}
+.st-key-traceNav [role=radiogroup]{border:1px solid #47474d;border-radius:12px;gap:0!important;overflow:hidden;background:#111113}
+.st-key-traceNav label[data-baseweb=radio]{border-radius:0;flex:1 1 0;justify-content:flex-start;border-left:1px solid #47474d;padding:9px 18px!important}
+.st-key-traceNav label[data-baseweb=radio]:first-child{border-left:0}
+.st-key-traceNav label[data-baseweb=radio]:has(input:checked):before{background:#ff4b33;border-color:#ff4b33;color:#160603;transform:none}
+.st-key-traceNav label[data-baseweb=radio]:has(input:checked):hover{background:#fff;color:#161412}
+.st-key-traceNav label[data-baseweb=radio]:after{display:none}
+.st-key-traceLanding{border:1px solid #47474d;border-radius:12px;background:linear-gradient(90deg,#ffffff0d 1px,transparent 1px) 0 0/25% 100%,#111113}
+/* Растр только здесь: точки цвета опасности, сгущаются пятнами и медленно плывут. */
+.st-key-traceLanding:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.5;background:radial-gradient(circle,#ff4b33 1.5px,transparent 2px) 0 0/9px 9px;
+ -webkit-mask:radial-gradient(ellipse 24% 34% at 4% 104%,#000,transparent),radial-gradient(ellipse 22% 46% at 33% 0,#000c,transparent),radial-gradient(ellipse 22% 55% at 99% 88%,#000b,transparent);
+ mask:radial-gradient(ellipse 24% 34% at 4% 104%,#000,transparent),radial-gradient(ellipse 22% 46% at 33% 0,#000c,transparent),radial-gradient(ellipse 22% 55% at 99% 88%,#000b,transparent);animation:drift 9s ease-in-out infinite alternate}
+@keyframes drift{to{opacity:.8;background-position:18px 0}}
+/* Рамка открыта, чтобы число выходило за край. */
+.st-key-traceLanding{overflow:visible!important}.st-key-traceLanding iframe,.st-key-traceLanding:before{border-radius:12px}
+.traceIntro h1{font:600 clamp(42px,4.5vw,84px)/1.04 Onest,"Segoe UI",sans-serif;letter-spacing:-.04em}.traceIntro em{color:#ff4b33}
+.st-key-traceLanding button[kind=primary],.st-key-traceNext button{border-radius:10px}
+.st-key-traceNext{border:0;border-radius:12px;background:#ff4b33;padding:22px 28px}
+.nextWords b{color:#160603;font:650 30px/1.1 Onest,"Segoe UI",sans-serif;letter-spacing:-.03em}.nextWords p{color:#160603;font-weight:550}
+.tryHead h3,.trySide strong{font-family:Onest,"Segoe UI",sans-serif}
+@media(min-width:801px){
+ .traceIntro.done{max-width:34%}
+ .traceIntro.done h1{display:flex;align-items:baseline;gap:.08em;padding:0 0 6px;font:500 clamp(40px,4vw,74px)/.86 Onest,"Segoe UI",sans-serif;letter-spacing:-.04em;color:#f7f2ea}
+ .traceIntro.done h1 .cnt{color:#ff4b33;font:400 clamp(180px,17.5vw,330px)/.86 Onest,"Segoe UI",sans-serif;letter-spacing:-.075em;margin-left:-.04em}
+ .st-key-traceLanding:has(.done){padding-block:26px;min-height:380px}
+}
+/* Название слева, шаги справа: одна строка вместо двух. Сверху место для строки-подсказки. */
+@media(min-width:1150px){
+ .block-container{padding-top:3.4rem}
+ .traceBrand{position:relative;flex-direction:column;flex-wrap:nowrap;gap:3px;width:220px;height:58px;padding:2px 0 0}
+ .traceBrand span{position:absolute;left:0;top:-32px;margin:0;width:460px;font-size:14px}
+ .st-key-traceNav{margin-top:-74px;padding-left:228px}
+}
+@media(max-width:800px){.st-key-traceNav [role=radiogroup]{border:0;background:none;overflow:visible}.st-key-traceNav label[data-baseweb=radio]{border:0;justify-content:center;border-radius:12px;padding:6px 2px!important}
+ .traceIntro.done h1{display:flex;align-items:baseline;gap:8px;font-size:34px}.traceIntro.done h1 .cnt{color:#ff4b33;font:400 96px/.9 Onest,"Segoe UI",sans-serif;letter-spacing:-.07em}
+ .st-key-traceLanding:has(.done){min-height:556px}}
+/* Телефон: кнопка «Смотреть опасные дела» видна без прокрутки. */
+@media(max-width:800px){.st-key-traceLanding:has(.done){min-height:466px}.traceIntro.done h1 .cnt{font-size:84px}.st-key-traceNext{padding:14px 18px}.nextWords b{font-size:25px}.nextWords p{line-height:1.3}}
+
+/* Число дел: объёмная цифра, которая выходит из экрана. Слои .solid u стоят друг за другом и дают толщину, --z это номер слоя.
+   Тень и красное свечение лежат на экране позади цифры. Наклон за мышью приходит из field.html в --rx и --ry. */
+.traceIntro.done{display:flex;flex-direction:column}
+.traceIntro.done>span{order:2;margin:.5em 0 .3em}.traceIntro.done p{order:3}
+.traceIntro.done h1{position:relative;order:1;overflow:visible;perspective:1000px;perspective-origin:60% 30%;margin:-.86em 0 .3em}
+.traceIntro.done h1 .cnt{position:relative;display:inline-block;margin-right:.1em;transform-style:preserve-3d;transform-origin:50% 60%;
+ animation:cntUp 1.5s cubic-bezier(.2,.8,.2,1) both,solidIn 1.4s cubic-bezier(.16,1.25,.3,1) both,solidSway 7s ease-in-out 1.4s infinite}
+/* Прозрачность здесь менять нельзя: браузер сплющит слои, и толщина пропадёт. */
+@keyframes solidIn{from{transform:translateZ(-2600px) rotateY(150deg) rotateX(40deg)}to{transform:translateZ(70px) rotateY(-32deg) rotateX(11deg)}}
+@keyframes solidSway{0%,100%{transform:translateZ(70px) rotateY(-32deg) rotateX(11deg)}50%{transform:translateZ(120px) rotateY(-15deg) rotateX(5deg) translateY(-.03em)}}
+.traceIntro.done h1 .cnt:before,.traceIntro.done h1 .cnt:after{content:counter(cnt);position:absolute;left:0;top:0}
+.traceIntro.done h1 .cnt:before{color:#000;filter:blur(.055em);opacity:.95;transform:translate3d(.3em,.2em,-.55em) scale(1.12)}
+.traceIntro.done h1 .cnt:after{color:#ff2d12;filter:blur(.13em);opacity:.6;transform:translate3d(.06em,.04em,-.6em) scale(1.16);animation:solidGlow 2.6s ease-in-out infinite}
+@keyframes solidGlow{50%{opacity:.95}}
+.traceIntro.done h1 .what{position:relative;z-index:2;font:inherit;text-shadow:0 4px 0 #6d675f,0 10px 16px #000}
+.solid{display:grid;position:relative;font:inherit;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .28s ease-out}
+.solid u{grid-area:1/1;display:block;text-decoration:none;color:color-mix(in srgb,#a81f0b,#1d0301 calc(var(--z)*6.4%));transform:translateZ(calc(var(--z)*-.021em))}
+.solid u:before{content:counter(cnt);display:block}
+.solid u:first-child{display:flow-root;margin:-.06em -.12em}.solid u:first-child:before{padding:.06em .12em;color:transparent;-webkit-text-stroke:.009em #ffd9d1;
+ background:linear-gradient(115deg,transparent 42%,#fff 50%,transparent 58%) 0 0/280% 100%,linear-gradient(165deg,#ffa28f 0,#ff5a3f 30%,#ff3a1f 62%,#d6230d);-webkit-background-clip:text;background-clip:text;animation:solidShine 5s ease-in-out 1.6s infinite both}
+@keyframes solidShine{0%,20%{background-position:100% 0,0 0}70%,100%{background-position:0 0,0 0}}
+.solid s{position:absolute;left:50%;top:56%;display:grid;place-items:center;width:.17em;height:.17em;margin:-.085em;border-radius:50%;text-decoration:none;background:radial-gradient(circle at 35% 28%,#fff,#e8e0d4 58%,#a79d8e);box-shadow:0 0 .07em #ff4b33,inset 0 0 0 .012em #8d8374;animation:solidOrbit 7.5s linear infinite}
+.solid s:before{content:"₸";font:700 .105em/1 Onest,"Segoe UI",sans-serif;letter-spacing:0;color:#161412}.solid s{font-size:1em;color:transparent;text-indent:-9em;overflow:hidden}.solid s:before{text-indent:0;position:absolute}
+.solid s:nth-of-type(2){animation-delay:-2.5s}.solid s:nth-of-type(3){animation-delay:-5s}
+@keyframes solidOrbit{from{transform:rotateX(-24deg) rotateY(0) translateZ(.8em) rotateY(0) rotateX(24deg)}to{transform:rotateX(-24deg) rotateY(360deg) translateZ(.8em) rotateY(-360deg) rotateX(24deg)}}
+@media(max-width:800px){.traceIntro.done h1{margin:-.3em 0 .1em;color:#f7f2ea}.traceIntro.done h1 .cnt{font-size:100px!important;margin-left:.1em}.traceIntro.done>span{margin-top:.1em}.traceIntro.done p{font-size:15px;line-height:1.35}}
+/* По красному блоку пробегает свет: туда надо нажать. */
+.st-key-traceNext{position:relative;overflow:hidden}
+.st-key-traceNext:after{content:"";position:absolute;top:0;bottom:0;left:-30%;width:22%;pointer-events:none;background:linear-gradient(90deg,transparent,#ffffff4d,transparent);animation:nextLight 4.2s ease-in-out infinite}
+@keyframes nextLight{0%,45%{left:-30%}100%{left:125%}}
+/* Глубина: панель лежит выше фона, красный блок светит вокруг себя, кнопка приподнята. */
+.st-key-traceLanding{box-shadow:inset 0 1px 0 #ffffff1f,0 26px 50px -18px #000,0 0 60px -26px #ff4b33}
+.st-key-traceNext{background:linear-gradient(180deg,#ff634b,#f8412a 55%,#ea3119);box-shadow:inset 0 1px 0 #ffffff73,inset 0 -3px 0 #7a150733,0 18px 46px -14px #ff3a20b3,0 10px 22px -8px #000}
+.st-key-traceNext button{box-shadow:0 5px 0 #8a1c0c,0 14px 22px -6px #3a0a03!important;transition:transform .15s,box-shadow .15s}
+.st-key-traceNext button:active{transform:translateY(4px);box-shadow:0 1px 0 #8a1c0c!important}
+.st-key-traceNav [role=radiogroup]{box-shadow:inset 0 1px 0 #ffffff1a,0 14px 30px -14px #000}
+.st-key-traceNav label[data-baseweb=radio]:has(input:checked):before{box-shadow:0 0 14px #ff4b33b3}
+@media(max-width:800px){.st-key-traceNav [role=radiogroup]{box-shadow:none}}
+@media(prefers-reduced-motion:reduce){.traceIntro.done h1 .cnt,.traceIntro.done h1 .cnt:after,.solid u:first-child:before,.solid s,.st-key-traceNext:after{animation:none!important}.traceIntro.done h1 .cnt{transform:rotateY(-26deg) rotateX(9deg)}.solid s{display:none}}
+
+/* Неширокое окно: подписи шагов не помещаются рядом с номером. Сначала сжимаем, потом прячем. */
+@media(min-width:801px) and (max-width:1280px){
+  .st-key-traceNav label[data-baseweb=radio]{gap:9px;padding-inline:10px 4px!important}
+  .st-key-traceNav label[data-baseweb=radio]:before{width:30px;height:30px;font-size:15px}
+  .st-key-traceNav label[data-baseweb=radio] [data-testid=stCaptionContainer] p{font-size:13px;white-space:nowrap}
+}
+@media(min-width:801px) and (max-width:960px){.st-key-traceNav [data-testid=stCaptionContainer]{display:none}}

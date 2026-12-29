@@ -13,12 +13,12 @@ gatherUsageStats = false
 
 [theme]
 base = "dark"
-backgroundColor = "#070b10"
-secondaryBackgroundColor = "#1d303d"
-primaryColor = "#ffb02e"
-textColor = "#e9f2f5"
-borderColor = "#47707f"
-baseRadius = "4px"
+backgroundColor = "#0b0b0c"
+secondaryBackgroundColor = "#1d1d20"
+primaryColor = "#f7f2ea"
+textColor = "#f6f4f1"
+borderColor = "#55555c"
+baseRadius = "8px"
 font = "Onest, 'Segoe UI', sans-serif"
 headingFont = "Tektur, 'Segoe UI', sans-serif"
 codeFont = "'IBM Plex Mono', Consolas, monospace"

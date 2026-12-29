@@ -1,0 +1,151 @@
+/* «Красный след», окно сайта. Одна сетка (тонкие линии), один отступ 24, один цвет опасности, одна светлая кнопка. */
+:root[data-theme]{--book:"Onest","Segoe UI",sans-serif;--bg:#0b0b0c;--top:#0b0b0c;--panel:#1b1b1e;--field:#29292d;--hover:#35353a;--fg:#f7f2ea;--muted:#cbc6be;--dim:#aaa59d;--line:#47474d;--border:#6a6a71;
+ --accent:#f7f2ea;--ink:#161412;--tone:#3a3a3f;--act:#f7f2ea;--actInk:#161412;--now:#ff4b33;--nowInk:#160603;--past:#c2432f;--ghost:#74716c;--coral:#ff7058;--warning:#3c1710;--gold:#ffc35c;--violet:#d8d4cf;--sky:#fff;
+ --map:#111113;--seal:#1b1b1e;--node-bg:#26262a;--rule:#47474d;--track:#3a3a40;--halo:#0000;--coin:#fff;--coinInk:#161412;--round:12px;--thread:3.8;--wire:5;--foil-a:#fff;--foil-b:#e5e0d8;--dotfill:#111113}
+:root[data-theme] .history{--fg:#f7f2ea;--muted:#cbc6be;--dim:#aaa59d;--line:#47474d;--border:#6a6a71;--hover:#29292d;--sky:#fff;--accent:#f7f2ea}
+h1,h2,h3,.titleRow h1,.heading h1,.panel>h2,.historyTop h2,.modalTop h2{font-family:var(--font)!important;font-weight:600!important;letter-spacing:-.035em!important}
+.caseValue,#amount,.stat strong,.storyStep strong,.stepLine,.columnAmount,.quote strong{font-family:var(--font)!important;letter-spacing:-.035em!important}
+.btn,select,.search,.iconBtn.box,.lens,.sceneModes{border-radius:9px!important}
+.riskTag,.pill{border-radius:6px;font-family:var(--font)}
+.kindIcon{background:var(--now)!important;color:var(--nowInk)!important;border:0!important}
+/* «Риски»: слева название раздела, справа дела ячейками одной сетки. Самое опасное крупно. */
+@media(min-width:1150px){
+ #risks{display:grid;grid-template-columns:228px minmax(0,1fr);column-gap:0}
+ #risks[hidden]{display:none}
+ #risks>*{grid-column:1/-1}
+ #risks>.titleRow{grid-column:1;grid-row:1/6;flex-direction:column;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;gap:22px;padding:4px 26px 24px 0!important;margin-bottom:24px}
+ #risks>.titleRow h1{font-size:34px}
+ #risks>.titleRow>.actions{flex-direction:column;align-items:stretch;width:100%;gap:10px}
+ #risks>.titleRow>.actions .btn{justify-content:flex-start;padding-inline:13px;font-size:14.5px}
+ #kinds{grid-column:2!important;grid-row:1}#kindHint{grid-column:2!important;grid-row:2}#risks>.titleRow+#kinds~.toolbar:not(#bench){grid-column:2;grid-row:3}
+ #cards{grid-column:2!important;grid-row:4}#moreCases{grid-column:2!important;grid-row:5;margin-bottom:24px}
+ #risks>.toolbar:not(#bench){margin:12px 0!important}
+}
+#cards{gap:1px;border-radius:12px}
+#cards .caseCard{border:0!important;border-radius:0;background:var(--panel);box-shadow:0 0 0 1px var(--border);padding:18px;gap:12px}
+#cards .spark{background:var(--map);border-radius:8px;padding:10px;width:100%}
+#cards .caseValue{color:#fff;font-weight:600}
+@media(hover:hover){#cards .caseCard:hover{transform:none;background:#29292d;box-shadow:0 0 0 1px var(--now);z-index:2}}
+@media(min-width:1021px){
+ #cards .caseCard .cardWords{min-height:0}
+ #cards .caseCard:not(:first-child){gap:9px}
+ #cards .caseCard:not(:first-child) .cardTop{flex-wrap:nowrap}#cards .caseCard:not(:first-child) .cardTop strong{font-size:19px!important}
+ #cards .caseCard:not(:first-child) .kindIcon{width:36px;height:36px;font-size:19px}
+ #cards .caseCard .ownTag{display:none}
+ #cards .caseCard:not(:first-child) .spark{height:78px}
+ #cards .caseCard:not(:first-child) .caseMeta,#cards .caseCard:not(:first-child) .meter{display:none}
+ #cards .caseCard:not(:first-child) .factLine{padding-top:0;margin-top:0;border:0}
+ #cards .caseCard:first-child{grid-column:span 2;grid-row:span 2;padding:24px}
+ #cards .caseCard:first-child .spark{flex:1;min-height:170px;height:auto}
+ #cards .caseCard:first-child .cardTop strong{font-size:28px!important}
+ #cards .caseCard:first-child .caseValue{font-size:46px;font-weight:450;color:var(--now);line-height:1}
+ #cards .caseCard:first-child .cardWords{font-size:20px}
+ #cards .caseCard:first-child .factLine{justify-content:center;gap:12px;min-height:54px;padding:0 18px;margin:0;border:0;border-radius:9px;background:var(--act);color:var(--actInk);font-size:18px}
+}
+/* «Дело»: сверху одна очень крупная фраза, ниже три шага. */
+#case .titleRow{padding:4px 0 8px!important}
+#story{display:block;border:0!important;border-block:1px solid var(--line)!important;border-radius:0;background:none;padding:18px 0 16px}
+#story[hidden]{display:none}
+.storyLead{max-width:none!important}#story .storyLead .kindIcon,#story .storyLead small{display:none}
+#story .storyLead p{margin:0;font-weight:500;font-size:clamp(29px,3.35vw,62px);line-height:1.04;letter-spacing:-.045em;text-wrap:balance;animation:phrase .8s cubic-bezier(.2,.9,.2,1) both}
+@keyframes phrase{from{opacity:0;transform:translateY(28px);clip-path:inset(0 100% 0 0)}to{opacity:1;transform:none;clip-path:inset(-10% 0 -20% 0)}}
+.storyLine{margin-top:16px}.storyStep:last-child strong{color:var(--coral)}
+.card.viewer{border-color:var(--line)}
+:root[data-theme] .viewer .canvas{background:linear-gradient(90deg,#ffffff0d 1px,transparent 1px) 0 0/25% 100%,#111113}
+.clock .rosette{color:var(--past);opacity:.5}
+/* Хронология лентой: крупное время, линия, точка на каждом переводе. */
+#sequence{padding-left:4px}
+.step{grid-template-columns:20px minmax(0,1fr)!important;min-height:86px!important;border-radius:0!important;padding-left:8px!important}
+.stepNum{width:16px!important;height:16px!important;border-radius:50%!important;font-size:0!important;border:3px solid var(--border)!important;background:var(--panel)!important;z-index:1}
+.step.done .stepNum{border-color:var(--past)!important;background:var(--past)!important}
+.step[aria-current] .stepNum{border-color:var(--now)!important;background:var(--now)!important;box-shadow:0 0 0 6px #ff4b3340}
+:root[data-theme] .step:before{content:"";display:block;position:absolute;left:15px!important;right:auto;top:0;bottom:0;width:2px;border:0!important;background:var(--line);opacity:1!important}
+:root[data-theme] .step.done:before{background:var(--past)}
+:root[data-theme] .step[aria-current]{background:#ffffff12;box-shadow:none}
+.stepLine time{font:450 31px/1 var(--font)!important;letter-spacing:-.05em!important;color:var(--muted)}
+:root[data-theme] .step[aria-current] .stepLine time{color:var(--now)}
+.stepLine{font-size:18px!important}
+/* «Все переводы» и «Качество»: строки с номером, тонкие линии, воздух. */
+#tableHead{border-top:0!important}
+#riskTable .ledger,#dataTable .ledger{background:none;border:0;border-radius:0}
+:is(#riskTable,#dataTable) .tableHead{padding-inline:0}
+#ledger th{background:var(--bg)!important;color:var(--dim)}
+@media(min-width:741px){
+ #ledger tbody{counter-reset:row var(--from,0)}
+ #ledger tbody tr{counter-increment:row}
+ #ledger td{padding-block:22px}
+ #ledger tr>:first-child{padding-left:64px;position:relative}
+ #ledger tbody td:first-child:before{content:counter(row);position:absolute;left:0;top:18px;font:450 24px/1.2 var(--font);letter-spacing:-.04em;color:var(--now)}
+ .stats.qualityStats{display:block;border-top:1px solid var(--line);margin-bottom:34px;counter-reset:q}
+ .qualityStats .stat{counter-increment:q;display:grid;grid-template-columns:64px 200px 240px minmax(0,1fr);align-items:center;gap:0 20px;padding:15px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+ .qualityStats .stat:before{content:counter(q);font:450 24px/1 var(--font);color:var(--now)}
+ .qualityStats .stat .factLine{color:var(--fg);font-size:19px}.qualityStats .stat .factLine .ico{display:none}
+ .qualityStats .stat strong{margin:0;font-size:46px;font-weight:450!important;line-height:1;white-space:nowrap}
+ .qualityStats .stat progress{grid-column:4;grid-row:1;align-self:start;margin:0 0 8px;height:6px!important}
+ .qualityStats .stat .statNote{grid-column:4;grid-row:1;margin:0;align-self:center}
+ .qualityStats .stat progress~.statNote{padding-top:20px}
+}
+.stat progress::-webkit-progress-value{background:var(--now)!important}
+.qualityBody .panel,.hitPanel{background:var(--panel)}
+@media(max-width:740px){#story .storyLead p{font-size:29px}#cards{gap:12px}#cards .caseCard{border-radius:12px}.storyLine{margin-top:12px}}
+@media(min-width:1150px){
+ #risks>.titleRow>.actions .btn{white-space:normal;text-align:left;height:auto;min-height:46px;padding-block:8px;line-height:1.2}
+ #cards .caseCard:first-child .factLine{order:1;align-self:flex-start;min-width:270px}
+ #cards .caseCard:first-child :is(.spark,.cardRisk,.caseMeta){order:2}
+ #cards .caseCard:first-child .caseMeta{margin:0}
+}
+@media(min-width:741px){#ledger tbody td:first-child:before{top:50%!important;transform:translateY(-50%)}}
+/* Все схемы в одну строку рядом с левой колонкой. */
+@media(min-width:1150px){#kinds{gap:6px}.chip{padding:8px 11px;gap:7px;font-size:15px}.chip b{font-size:14px}}
+@media(min-width:1150px) and (max-width:1560px){#kinds .chip .ico{display:none}}
+/* Телефон: «Отмечено» в одну строку. */
+@media(max-width:740px){#risks .titleRow>.actions #marked{flex:none;width:auto;white-space:nowrap;padding-inline:10px}}
+/* Глубина и неон: светится только опасное, то есть схема и путь денег. Панели приподняты тенью и светлой кромкой. */
+#cards{box-shadow:0 30px 60px -24px #000}
+#cards .caseCard{background:linear-gradient(180deg,#242428,#18181b);box-shadow:0 0 0 1px var(--border),inset 0 1px 0 #ffffff1f}
+#cards .spark{background:radial-gradient(ellipse at 50% 60%,#2b0d08,#0d0d0f 72%);box-shadow:inset 0 3px 14px #000,inset 0 0 0 1px #ffffff0f}
+#cards .spark path:not(.run),#cards .spark circle{filter:drop-shadow(0 0 5px #ff2d12) drop-shadow(0 5px 4px #000)}
+#cards .caseCard:first-child .caseValue{text-shadow:0 0 22px #ff2d1299,0 3px 0 #5a1106}
+#cards .kindIcon{box-shadow:inset 0 1px 0 #ffffff66,0 6px 14px -4px #ff2d1280}
+@media(min-width:1021px){#cards .caseCard:first-child .factLine{box-shadow:0 4px 0 #a8a196,0 14px 24px -8px #000}}
+@media(hover:hover){#cards .caseCard:hover{background:linear-gradient(180deg,#303035,#212125);box-shadow:0 0 0 1px var(--now),0 0 34px -6px #ff4b3399,inset 0 1px 0 #ffffff2b}}
+.card.viewer{box-shadow:inset 0 1px 0 #ffffff1f,0 34px 70px -26px #000,0 0 70px -34px #ff4b33}
+:root[data-theme] .viewer .canvas{background:linear-gradient(90deg,#ffffff0d 1px,transparent 1px) 0 0/25% 100%,radial-gradient(ellipse 70% 60% at 50% 62%,#260d09,#0f0f11 74%)}
+.arrows{filter:drop-shadow(0 0 7px #ff2d12a6) drop-shadow(0 9px 6px #000c)}
+:root[data-theme] .node{box-shadow:inset 0 2px 0 #ffffff26,0 10px 18px -4px #000}
+:root[data-theme] .node[data-state=from]{box-shadow:inset 0 0 14px #ff4b3380,0 0 18px #ff2d1299,0 10px 18px -4px #000}
+:root[data-theme] .node[data-state=to]{box-shadow:inset 0 2px 0 #ffffff80,inset 0 -6px 10px #7a150780,0 0 28px #ff2d12cc,0 12px 20px -4px #000}
+.storyWire i{box-shadow:0 0 12px #fff9,0 5px 9px #000!important}
+.storyStep:last-child strong{text-shadow:0 0 18px #ff2d1299}
+.step[aria-current] .stepNum{box-shadow:0 0 0 6px #ff4b3340,0 0 18px #ff2d12!important}
+:is(.stat,.panel,.hitPanel){box-shadow:inset 0 1px 0 #ffffff17,0 20px 40px -22px #000}
+@media(min-width:741px){.qualityStats .stat{box-shadow:none}}
+@media(max-width:740px){#cards{box-shadow:none}#cards .caseCard{box-shadow:0 0 0 1px var(--border),inset 0 1px 0 #ffffff1f,0 16px 26px -16px #000}}
+/* Телефон: длинное название схемы и метка риска не выходят за край. */
+@media(max-width:740px){#case .identity,#case .identity .line{min-width:0;max-width:100%}#case .identity .line{flex-wrap:wrap;gap:6px 10px}#case .heading h1{font-size:22px}}
+
+/* Движение. «Риски»: карточки встают из плоскости экрана, под мышью наклоняются за курсором, по ним скользит блик. */
+#cards{perspective:1400px}
+#cards .caseCard{animation:cardStand .7s cubic-bezier(.18,1.1,.3,1) backwards;animation-delay:calc(var(--i)*90ms);transform-origin:50% 100%}
+@keyframes cardStand{from{opacity:0;transform:rotateX(-58deg) translateY(50px)}60%{opacity:1}to{opacity:1;transform:none}}
+@media(hover:hover){#cards .caseCard:hover{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(26px);transition:transform .12s ease-out,box-shadow .25s;
+ background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),#ffffff24,transparent),linear-gradient(180deg,#303035,#212125);box-shadow:0 0 0 1px var(--now),0 30px 50px -18px #000,0 0 38px -4px #ff4b3399,inset 0 1px 0 #ffffff2b}}
+#cards .caseCard:first-child .spark circle{animation:nodeBeat 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+#cards .caseCard:first-child .spark circle:nth-of-type(2n){animation-delay:.4s}#cards .caseCard:first-child .spark circle:nth-of-type(3n){animation-delay:.8s}
+@keyframes nodeBeat{50%{transform:scale(1.22)}}
+.chip{animation:chipIn .5s cubic-bezier(.2,1.4,.4,1) backwards}
+.chip:nth-child(2){animation-delay:.05s}.chip:nth-child(3){animation-delay:.1s}.chip:nth-child(4){animation-delay:.15s}.chip:nth-child(5){animation-delay:.2s}.chip:nth-child(6){animation-delay:.25s}.chip:nth-child(7){animation-delay:.3s}.chip:nth-child(n+8){animation-delay:.35s}
+@keyframes chipIn{from{opacity:0;transform:scale(.6)}}
+/* «Дело»: счёт вздрагивает, когда до него дошли деньги, сумма вспыхивает, хронология выезжает строками. */
+:root[data-theme] .node[data-state=to]{animation:arrive .7s cubic-bezier(.2,1.4,.4,1)}
+@keyframes arrive{0%{scale:.86}45%{scale:1.24}100%{scale:1}}
+.step{animation:stepIn .5s cubic-bezier(.2,.9,.3,1) backwards}
+.step:nth-child(2){animation-delay:.08s}.step:nth-child(3){animation-delay:.16s}.step:nth-child(4){animation-delay:.24s}.step:nth-child(5){animation-delay:.32s}.step:nth-child(n+6){animation-delay:.4s}
+@keyframes stepIn{from{opacity:0;transform:translateX(46px)}}
+.storyStep strong{animation:lightUp 1.1s ease-out backwards}.storyStep:nth-of-type(2) strong{animation-delay:.35s}.storyStep:last-child strong{animation-delay:.7s}
+@keyframes lightUp{from{opacity:0;text-shadow:0 0 40px #ff4b33;filter:blur(9px)}}
+/* «Качество»: строки выезжают по очереди. */
+@media(min-width:741px){.qualityStats .stat{animation:rowIn .6s cubic-bezier(.2,.9,.3,1) backwards}
+ .qualityStats .stat:nth-child(2){animation-delay:.12s}.qualityStats .stat:nth-child(3){animation-delay:.24s}.qualityStats .stat:nth-child(4){animation-delay:.36s}
+ @keyframes rowIn{from{opacity:0;transform:translateX(-60px)}}}
+@media(prefers-reduced-motion:reduce){#cards .caseCard,#cards .caseCard .spark circle,.chip,.node,.step,.storyStep strong,.qualityStats .stat{animation:none!important}#cards .caseCard:hover{transform:none!important}}

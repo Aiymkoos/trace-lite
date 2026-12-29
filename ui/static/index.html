@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#070b10">
+<meta name="theme-color" content="#0b0b0c">
 <title>TRACE Lite · __TEAM__</title>
 <style>__TRACE_STYLE__</style>
 </head>
@@ -73,6 +73,7 @@
     <div class="focusMast">
       <span>TRACE Lite <b id="focusTitle"></b></span><span class="demo">СНИМОК РАСЧЁТА</span>
     </div>
+    <div id="story" class="card" role="group" aria-label="Что случилось" hidden></div>
     <div id="tour" class="card" role="region" aria-label="Расследование за минуту" aria-live="polite" hidden></div>
     <div class="lensRow"><div class="lens" role="group" aria-label="Что показать в деле">
       <button id="routeLens" aria-pressed="true" data-icon="chain">Путь денег</button>
@@ -187,22 +188,26 @@
   </section>
   <section id="risks" hidden>
     <div class="titleRow">
-      <div><h1>Дела по уровню риска</h1><p>Сначала показаны дела с самой высокой оценкой.</p></div>
+      <div><h1>Самые опасные дела</h1><p>Дело — это переводы, похожие на одну схему. Нажмите на карточку и увидите путь денег.</p></div>
       <div class="actions"><button class="iconBtn box finderAction" id="findRisk" data-icon="search" hidden aria-label="Поиск по выписке"></button>
         <button id="tourRisks" class="btn" data-icon="play" hidden>Расследование за минуту</button>
         <button class="btn" id="marked" aria-pressed="false" hidden></button><button class="btn" id="byRisk" data-icon="db">Операции по риску</button></div>
     </div>
-    <div id="bench" class="toolbar"></div>
-    <p id="benchHint" hidden></p>
-    <div id="lab"></div>
+    <div id="kinds" role="group" aria-label="Какие схемы показать" hidden></div>
+    <p id="kindHint" role="status" hidden></p>
     <div class="toolbar"><h2 id="caseCount"></h2><label class="search"><i data-icon="search"></i><input type="search" id="caseQuery" placeholder="Дело, счёт или схема" aria-label="Фильтр дел"></label></div>
     <div id="cards"></div>
     <div id="moreCases"></div>
+    <div class="partHead" id="toolsHead"><h2>Разобраться глубже</h2><p>Сравнение оценок, история счёта, ваши отметки и доска.</p></div>
+    <div id="bench" class="toolbar"></div>
+    <p id="benchHint" hidden></p>
+    <div id="lab"></div>
     <div id="extras"></div>
+    <div class="partHead" id="tableHead"><h2>Все переводы</h2><p>Полный список, самые опасные сверху.</p></div>
     <div id="riskTable"></div>
   </section>
   <section id="quality" hidden>
-    <div class="titleRow"><div><h1>Качество проверки</h1><p>Учебные результаты по отдельной выборке с разметкой.</p></div></div>
+    <div class="titleRow"><div><h1>Качество проверки</h1><p>Мы дали программе переводы, где правильный ответ уже известен, и сравнили. Выборка учебная.</p></div></div>
     <div id="results"></div>
   </section>
 </main>

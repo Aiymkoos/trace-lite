@@ -2,29 +2,31 @@
 <html lang="ru"><head><meta charset="utf-8"><title>Сеть переводов</title>
 <style>/* __FONTS__ */
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#e9f2f5;font:500 14px/1.35 Onest,"Segoe UI",sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#f6f4f1;font:500 14px/1.35 Onest,"Segoe UI",sans-serif}
 canvas{position:absolute;inset:0;width:100%;height:100%}
-#cases button{position:absolute;margin:0;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:#c0d2da;cursor:pointer;
- font:500 12px/1 "IBM Plex Mono",Consolas,monospace;display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .5s,background .15s,border-color .15s}
+#cases button{position:absolute;margin:0;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:#c9c5c0;cursor:pointer;
+ font:600 13px/1 "IBM Plex Mono",Consolas,monospace;display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .5s,background .15s,border-color .15s}
 #cases button.on{opacity:1}
-#cases button[data-level=высокий]{color:#ffb3c0}
-#cases button.turn{color:#fff;font-weight:700}
-#cases button:hover,#cases button:focus-visible{border-color:#ffb02e;background:#ffb02e14;color:#fff;outline:0}
-#line{position:absolute;margin:0;color:#c0d2da;opacity:0;transition:opacity .5s}
-#line.on{opacity:1}#line b{color:#fff;font-weight:600}
-#dust{position:absolute;margin:0;color:#c0d2da;font-size:13px;opacity:0;transition:opacity .5s}
+#cases button[data-level=высокий]{color:#ffb9ab}
+#kinds{position:absolute;margin:0;display:flex;flex-wrap:wrap;gap:4px 15px;font-size:14px;opacity:0;transition:opacity .6s .3s;color:#f6f4f1}
+#kinds.on{opacity:1}#kinds span{white-space:nowrap}#kinds b{color:#ff7058;font-weight:650}
+#cases button.turn{color:#f6f4f1;font-weight:700}
+#cases button:hover,#cases button:focus-visible{border-color:#f7f2ea;background:#f7f2ea22;color:#f6f4f1;outline:0}
+#line{position:absolute;margin:0;color:#c9c5c0;opacity:0;transition:opacity .5s}
+#line.on{opacity:1}#line b{color:#f6f4f1;font-weight:600}
+#dust{position:absolute;margin:0;color:#c9c5c0;font-size:14px;opacity:0;transition:opacity .5s}
 #dust.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="net" aria-hidden="true"></canvas><p id="line" role="status"></p>
-<div id="cases" role="group" aria-label="Найденные дела"></div><p id="dust"></p>
+<div id="kinds"></div><div id="cases" role="group" aria-label="Найденные дела"></div><p id="dust"></p>
 <script>
 "use strict";
 // Первый экран. До загрузки точки просто бегут по выдуманной сети. После загрузки каждая точка
 // становится переводом из выписки: переводы дел складываются в фигуры, обычные ложатся полосой внизу.
 const canvas=document.getElementById("net"),pen=canvas.getContext("2d"),$=id=>document.getElementById(id);
 const calm=matchMedia("(prefers-reduced-motion: reduce)");
-const CALM="127,169,184",COLORS={"высокий":"255,107,132","средний":"255,209,102","низкий":"127,169,184"};
+const CALM="150,146,140",COLORS={"высокий":"255,75,51","средний":"255,176,46","низкий":"150,146,140"},MIRROR=false;
 const MAX=1000;
 let W=0,H=0,box=null,frame=null,mode="idle",data=null,born=0,start=0,quiet=0,last=0,waited=0,hover=null,visible=true,still=null;
 let mouse=[-999,-999],hubs=[],links=[],dots=[],figures=[],trails=[];
@@ -39,7 +41,7 @@ function build(){
   const step=W<700?58:74,cols=Math.ceil(W/step),rows=Math.ceil(H/step);
   for(let r=0;r<=rows;r++)for(let c=0;c<=cols;c++){
     const x=(c+rnd()*.95-.2)*step,y=(r+rnd()*.95-.2)*step,out=rnd();
-    if(W>=700&&x<W*(.56-.1*Math.sin(r*1.3))||out<.12)continue;
+    if(W>=700&&(MIRROR?x>W*(.46+.06*Math.sin(r*1.3)):x<W*(.56-.05*Math.sin(r*1.3)))||out<.12)continue;
     hubs.push({u:x/W,v:y/H,a:5+rnd()*10,w:.12+rnd()*.25,f:rnd()*7,x:0,y:0});
   }
   place(0);
@@ -52,7 +54,7 @@ function build(){
   trails=[[.6,.26,.7,.24,.6],[.3,.7,.26,.68,.3]].map(rows=>{
     const used=new Set();
     return rows.map((v,i)=>{
-      const u=.625+i*.082;
+      const u=(MIRROR?.055:.625)+i*.082;
       const h=hubs.filter(p=>!used.has(p)).sort((a,b)=>Math.hypot((a.u-u)*W,(a.v-v)*H)-Math.hypot((b.u-u)*W,(b.v-v)*H))[0];
       used.add(h);return h;
     });
@@ -67,14 +69,14 @@ function drawIdle(t,fade){
   pen.lineWidth=1;
   for(const [a,b] of links){
     const near=Math.hypot((a.x+b.x)/2-mouse[0],(a.y+b.y)/2-mouse[1])<130;
-    pen.strokeStyle=near?"rgba(255,176,46,"+.6*fade+")":"rgba("+CALM+","+.17*fade+")";
+    pen.strokeStyle=near?"rgba(255,75,51,"+.6*fade+")":"rgba("+CALM+","+.17*fade+")";
     pen.beginPath();pen.moveTo(a.x,a.y);pen.lineTo(b.x,b.y);pen.stroke();
   }
   pen.fillStyle="rgba("+CALM+","+.75*fade+")";
   for(const h of hubs){pen.beginPath();pen.arc(h.x,h.y,2.6,0,7);pen.fill();}
 }
 // Деньги жертвы идут через чужие счета к мошеннику. Круг длится девять секунд.
-const WHO=["Жертва","Чужой счёт","Чужой счёт","Чужой счёт","Мошенник"],TONES=["37,244,200","255,176,46","255,176,46","255,176,46","255,107,132"];
+const WHO=["Жертва","Чужой счёт","Чужой счёт","Чужой счёт","Мошенник"],TONES=["246,244,241","255,75,51","255,75,51","255,75,51","255,75,51"];
 const ROUND=9,HOP=1.05;
 function drawStory(t){
   const at=calm.matches?6:t%ROUND,path=trails[Math.floor(t/ROUND)%trails.length],g=pen;
@@ -84,7 +86,7 @@ function drawStory(t){
   for(let i=0;i<4;i++){
     const k=smooth(Math.max(0,Math.min(1,gone-i)));if(!k)continue;
     const a=path[i],b=path[i+1],x=a.x+(b.x-a.x)*k,y=a.y+(b.y-a.y)*k;
-    for(const [w,o] of [[9,.16],[3,1]]){
+    for(const [w,o] of [[13,.18],[5,1]]){
       g.strokeStyle="rgba("+(i===3?TONES[4]:TONES[1])+","+o*alpha+")";g.lineWidth=w;
       g.beginPath();g.moveTo(a.x,a.y);g.lineTo(x,y);g.stroke();
     }
@@ -94,19 +96,19 @@ function drawStory(t){
     const c=TONES[i],age=(gone-i)*HOP,r=12;
     if(age>0&&age<1){g.strokeStyle="rgba("+c+","+(1-age)*alpha+")";g.lineWidth=2;g.beginPath();g.arc(h.x,h.y,r+age*30,0,7);g.stroke();}
     g.fillStyle="rgba("+c+","+.2*alpha*seen+")";g.beginPath();g.arc(h.x,h.y,r+7,0,7);g.fill();
-    g.globalAlpha=alpha*seen;g.fillStyle="#111f28";g.strokeStyle="rgb("+c+")";g.lineWidth=3;
+    g.globalAlpha=alpha*seen;g.fillStyle="#141416";g.strokeStyle="rgb("+c+")";g.lineWidth=3;
     g.beginPath();g.arc(h.x,h.y,r,0,7);g.fill();g.stroke();
     g.font='600 15px Onest,"Segoe UI",sans-serif';g.textAlign="center";g.textBaseline="middle";
     const w=g.measureText(WHO[i]).width/2+8,x=Math.max(w+4,Math.min(W-w-4,h.x)),y=h.v<.5?h.y-r-22:h.y+r+22;
-    g.fillStyle="#111f28e6";g.fillRect(x-w,y-12,w*2,24);
-    g.fillStyle=i&&i<4?"#fff":"rgb("+c+")";g.fillText(WHO[i],x,y+1);
+    g.fillStyle="#141416e6";g.fillRect(x-w,y-12,w*2,24);
+    g.fillStyle=i&&i<4?"#f6f4f1":"rgb("+c+")";g.fillText(WHO[i],x,y+1);
     g.globalAlpha=1;
   });
   const i=Math.floor(gone);
   if(i>=0&&i<4){
     const k=smooth(gone-i),a=path[i],b=path[i+1],x=a.x+(b.x-a.x)*k,y=a.y+(b.y-a.y)*k;
-    g.globalAlpha=alpha;g.fillStyle="#fff";g.beginPath();g.arc(x,y,12,0,7);g.fill();
-    g.fillStyle="#14202a";g.font='700 15px Onest,"Segoe UI",sans-serif';g.textAlign="center";g.textBaseline="middle";g.fillText("₸",x,y+1);
+    g.globalAlpha=alpha;g.fillStyle="#f7f2ea";g.beginPath();g.arc(x,y,15,0,7);g.fill();
+    g.fillStyle="#1a1306";g.font='700 17px Onest,"Segoe UI",sans-serif';g.textAlign="center";g.textBaseline="middle";g.fillText("₸",x,y+1);
   }
   g.restore();
 }
@@ -120,7 +122,10 @@ function ride(dt){
 // Куда ложится каждая точка.
 function plan(){
   const wide=W>=800,n=data.cases.length;
-  box=wide?{x:W*.36,y:52,w:W*.64-34,h:H-52-66}:{x:12,y:Math.min(H*.42,235),w:W-24,h:H-Math.min(H*.42,235)-70};
+  box=wide?{x:W*.4,w:W*.6-30}:{x:12,w:W-24};
+  // Названия схем могут занять две строки, фигуры начинаются под ними.
+  legend(wide);
+  box.y=wide?54+$("kinds").offsetHeight+10:224;box.h=H-box.y-(wide?62:66);
   let cols=1,best=0;
   for(let c=1;c<=Math.max(1,n);c++){const s=Math.min(box.w/c,box.h/Math.ceil(n/c)/1.12);if(s>best+.01){best=s;cols=c;}}
   const rows=Math.max(1,Math.ceil(n/cols)),cw=box.w/cols,ch=box.h/rows;
@@ -148,6 +153,14 @@ function plan(){
   dust.style.left=box.x+"px";dust.style.top=H-56-(wide?0:10)+"px";
   const line=$("line");line.style.left=box.x+"px";line.style.top=(wide?20:box.y-26)+"px";line.style.width=box.w+"px";
   tell(null);
+}
+// Какие схемы нашлись и сколько таких дел. На телефоне места нет, там дела подписаны номерами.
+function legend(wide){
+  const counts=new Map();for(const c of data.cases)counts.set(c.title,(counts.get(c.title)||0)+1);
+  $("kinds").replaceChildren(...(wide?[...counts]:[]).map(([name,n])=>{
+    const s=document.createElement("span"),b=document.createElement("b");b.textContent=n;s.append(name+" ",b);return s;
+  }));
+  $("kinds").style.left=box.x+"px";$("kinds").style.top="46px";$("kinds").style.width=box.w+"px";
 }
 const words=(n,one,few,many)=>n+" "+(n%10===1&&n%100!==11?one:n%10>1&&n%10<5&&(n%100<12||n%100>14)?few:many);
 function tell(f){
@@ -179,11 +192,11 @@ function drawCases(time,now){
     if(!grown)return;
     const look=hover&&hover!==f?.28:1,c=COLORS[f.level],lit=hover===f||turn===f;
     if(f.level==="высокий"){g.shadowColor="rgba("+c+",.9)";g.shadowBlur=lit?16:7;}
-    g.strokeStyle="rgba("+c+","+(lit?.95:.5)*grown*look+")";g.lineWidth=lit?1.8:1.1;
+    g.strokeStyle="rgba("+c+","+(lit?1:.7)*grown*look+")";g.lineWidth=lit?2.4:1.5;
     g.beginPath();
     for(const e of f.edges){if(e.n>1)continue;g.moveTo(...f.at[e.a]);g.lineTo(...f.at[e.b]);}
     g.stroke();
-    g.fillStyle="#111f28";g.strokeStyle="rgba("+c+","+.95*grown*look+")";g.lineWidth=1.5;
+    g.fillStyle="#141416";g.strokeStyle="rgba("+c+","+.95*grown*look+")";g.lineWidth=1.5;
     const r=Math.min(4.6,f.cell[2]*.055);
     for(const [x,y] of f.at){g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke();}
     g.shadowBlur=0;
@@ -199,7 +212,7 @@ function drawCases(time,now){
   if(hover&&!calm.matches){
     const path=hover.edges,c=COLORS[hover.level];
     const t=now/1000*2.2%path.length,e=path[Math.floor(t)],k=t%1,[a,b]=[hover.at[e.a],hover.at[e.b]];
-    g.fillStyle="#fff";g.shadowColor="rgba("+c+",1)";g.shadowBlur=14;
+    g.fillStyle="rgb(255,255,255)";g.shadowColor="rgba("+c+",1)";g.shadowBlur=14;
     g.beginPath();g.arc(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,3.4,0,7);g.fill();g.shadowBlur=0;
   }
 }
@@ -216,9 +229,11 @@ function paint(now){
   }
   pen.clearRect(0,0,W,H);
   if(mode==="idle"||mode==="wait"){
-    drawIdle(t,1);ride(dt);
-    pen.fillStyle="rgba(180,214,226,.72)";
+    // На телефоне сеть лежит под текстом, поэтому она бледнее.
+    const pale=W<700;drawIdle(t,pale?.4:1);ride(dt);if(pale)pen.globalAlpha=.3;
+    pen.fillStyle="rgba(205,200,192,.72)";
     for(const d of dots)pen.fillRect(d.x-.9,d.y-.9,1.8,1.8);
+    pen.globalAlpha=1;
     if(W>=900)drawStory(t);        // на узком экране сеть лежит под текстом, цепочка мешала бы читать
     if(!calm.matches)run();
     return;
@@ -233,11 +248,11 @@ function paint(now){
     d.x=d.from[0]+(d.to.x-d.from[0])*s-bend*d.dy;d.y=d.from[1]+(d.to.y-d.from[1])*s+bend*d.dx;
     const r=.9+(d.to.r-.9)*s,alpha=d.to.r>1?1:.62;
     if(r<.1)continue;
-    pen.fillStyle="rgba("+(s>.5?d.to.c:"180,214,226")+","+alpha+")";
+    pen.fillStyle="rgba("+(s>.5?d.to.c:"205,200,192")+","+alpha+")";
     if(r>1.4){pen.beginPath();pen.arc(d.x,d.y,r,0,7);pen.fill();}
     else pen.fillRect(d.x-r,d.y-r,r*2,r*2);
   }
-  if(time>1000||calm.matches){$("line").classList.add("on");$("dust").classList.add("on");}
+  if(time>1000||calm.matches){$("line").classList.add("on");$("kinds").classList.add("on");$("dust").classList.add("on");}
   if(busy||!calm.matches)run();
 }
 function gather(now){
@@ -267,9 +282,24 @@ addEventListener("message",({data:msg,source})=>{
   else{mode="wait";quiet=waited=0;run();}
 });
 addEventListener("resize",fit);
+// Видеокарта сбросила рисунок: возвращаем масштаб и рисуем дальше.
+canvas.addEventListener("contextrestored",()=>{const w=W;W=0;if(w)fit();});
 document.addEventListener("visibilitychange",run);
 // Мышь ловит вся страница: над текстом лежит невидимый слой Streamlit.
-addEventListener("pointermove",e=>{mouse=[e.clientX,e.clientY];});
+// Объёмное число стоит снаружи, на странице Streamlit. Оно чуть поворачивается за мышью.
+const tilt=(x,y)=>{
+  const n=calm.matches?null:parent.document.querySelector(".traceIntro .solid");
+  if(n){n.style.setProperty("--ry",((x/parent.innerWidth-.3)*34).toFixed(1)+"deg");n.style.setProperty("--rx",((.35-y/parent.innerHeight)*22).toFixed(1)+"deg");}
+};
+try{
+  const leave=new AbortController();
+  parent.document.addEventListener("pointermove",e=>tilt(e.clientX,e.clientY),{passive:true,signal:leave.signal});
+  addEventListener("pagehide",()=>leave.abort());
+}catch{/* Страница закрыта для окна: число просто качается само. */}
+addEventListener("pointermove",e=>{
+  mouse=[e.clientX,e.clientY];
+  try{const r=frameElement.getBoundingClientRect();tilt(r.left+e.clientX,r.top+e.clientY);}catch{}
+});
 document.documentElement.addEventListener("pointerleave",()=>{mouse=[-999,-999];});
 new IntersectionObserver(([e])=>{visible=e.isIntersecting;run();}).observe(canvas);
 send("streamlit:componentReady",{apiVersion:1});fit();
