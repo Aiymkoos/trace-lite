@@ -88,3 +88,5 @@
   .st-key-traceNav label[data-baseweb=radio] [data-testid=stCaptionContainer] p{font-size:13px;white-space:nowrap}
 }
 @media(min-width:801px) and (max-width:960px){.st-key-traceNav [data-testid=stCaptionContainer]{display:none}}
+/* Пока Streamlit меняет блоки местами, старая загрузка на миг попадает в красный блок. Не показываем её. */
+.st-key-traceNext:has([data-testid=stFileUploader]){visibility:hidden}

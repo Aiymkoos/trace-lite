@@ -119,9 +119,11 @@ function ride(dt){
   }
 }
 
+// Та же граница, что в стилях оболочки: текст встаёт над картой на экране до 800 точек.
+const roomy=()=>{try{return parent.innerWidth>800;}catch{return W>=800;}};
 // Куда ложится каждая точка.
 function plan(){
-  const wide=W>=800,n=data.cases.length;
+  const wide=roomy(),n=data.cases.length;
   box=wide?{x:W*.4,w:W*.6-30}:{x:12,w:W-24};
   // Названия схем могут занять две строки, фигуры начинаются под ними.
   legend(wide);
