@@ -5,8 +5,8 @@
 .lens button:hover{color:var(--fg)}
 .links{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,23vw,360px);min-height:var(--min-h);border:1px solid var(--line);border-radius:var(--round);overflow:hidden;background:var(--panel)}
 .linkField{position:relative;display:flex;flex-direction:column;min-width:0;isolation:isolate;background:
- linear-gradient(var(--grid,#25424d59) 1px,transparent 1px) 0 0/100% 40px,
- linear-gradient(90deg,var(--grid,#25424d59) 1px,transparent 1px) 0 0/40px 100%,var(--map)}
+ linear-gradient(var(--grid,#5f8fa12e) 1px,transparent 1px) 0 0/100% 40px,
+ linear-gradient(90deg,var(--grid,#5f8fa12e) 1px,transparent 1px) 0 0/40px 100%,var(--map)}
 .linkHead{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:16px 20px 0;z-index:2}
 .linkHead h2{font-size:22px}.linkHead h2 strong{color:var(--accent);font-weight:600}
 .linkHead p{font-size:14px;margin-top:3px}
@@ -23,7 +23,7 @@
 .lnNode[data-kind=high] .lnDot{box-shadow:0 0 16px #ff6b8499}
 .lnNode.chosen{--s:42px;z-index:3}
 .lnNode.chosen .lnDot{border:3px solid #fff}
-.lnName{position:absolute;white-space:nowrap;font:600 13px/1.2 var(--mono);color:var(--fg);padding:2px 5px;border-radius:3px;background:#0c161dcc;opacity:0;transition:opacity .18s;pointer-events:none}
+.lnName{position:absolute;white-space:nowrap;font:600 13px/1.2 var(--mono);color:var(--fg);padding:2px 5px;border-radius:3px;background:#111f28cc;opacity:0;transition:opacity .18s;pointer-events:none}
 .lnNode.named .lnName,.lnNode:hover .lnName,.lnNode:focus-visible .lnName{opacity:1}
 .lnNode.chosen .lnName{font-size:16px;color:var(--accent)}
 .lnNode[data-side=above] .lnName{left:0;bottom:calc(var(--s)/2 + 4px);transform:translateX(-50%)}

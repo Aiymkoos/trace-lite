@@ -5,27 +5,27 @@ header[data-testid=stHeader]{height:1.75rem;background:transparent}
 .traceBrand{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px 22px;padding-block:4px 10px}
 .traceBrand b{color:#ffb02e;font:700 1.6rem Tektur,"Segoe UI",sans-serif;letter-spacing:0}
 .traceBrand small{color:#25f4c8;font:1rem "IBM Plex Mono",Consolas,monospace}
-.traceBrand span{margin-left:auto;color:#a3b9c3}
-.st-key-traceNav [data-testid=stRadioGroup]{display:flex;gap:0!important;flex-wrap:nowrap;border-bottom:1px solid #25424d}
+.traceBrand span{margin-left:auto;color:#c0d2da}
+.st-key-traceNav [data-testid=stRadioGroup]{display:flex;gap:0!important;flex-wrap:nowrap;border-bottom:1px solid #47707f}
 .st-key-traceNav label[data-baseweb=radio]{
   position:relative;justify-content:center;align-items:center!important;min-width:0;
   padding:13px clamp(15px,2.5vw,42px)!important;margin:0!important;
-  border-radius:4px 4px 0 0;color:#a3b9c3;transition:color .22s,background .22s}
+  border-radius:4px 4px 0 0;color:#c0d2da;transition:color .22s,background .22s}
 .st-key-traceNav label[data-baseweb=radio]>div:first-child{display:none!important}
 .st-key-traceNav label[data-baseweb=radio] p{font:600 18px/1.2 Onest,"Segoe UI",sans-serif;color:inherit;margin:0}
 .st-key-traceNav label[data-baseweb=radio]>div:last-child{padding:0!important;color:inherit}
-.st-key-traceNav label[data-baseweb=radio]:hover{color:#fff9ec;background:#14222c}
-.st-key-traceNav label[data-baseweb=radio]:has(input:checked){background:#2a2212;color:#ffb02e}
+.st-key-traceNav label[data-baseweb=radio]:hover{color:#fff9ec;background:#284050}
+.st-key-traceNav label[data-baseweb=radio]:has(input:checked){background:#3f3114;color:#ffb02e}
 .st-key-traceNav label[data-baseweb=radio]:after{content:"";position:absolute;height:3px;background:#ffb02e;bottom:-1px;left:0;right:0;transform:scaleX(0);transition:transform .24s}
 .st-key-traceNav label[data-baseweb=radio]:has(input:checked):after{transform:scaleX(1)}
 .st-key-traceNav label[data-baseweb=radio]:has(input:focus-visible){outline:2px solid #74f0ff;outline-offset:3px}
-[data-testid=stFileUploaderDropzone]{background:#101b23;border:1px dashed #2f5361;border-radius:6px;gap:10px}
+[data-testid=stFileUploaderDropzone]{background:#1d303d;border:1px dashed #6394a6;border-radius:6px;gap:10px}
 [data-testid=stFileUploaderDropzoneInstructions]{display:none!important}
-[data-testid=stFileUploaderDropzone]:before{content:"Перетащите CSV сюда";font:500 16px Onest,"Segoe UI",sans-serif;color:#a3b9c3}
+[data-testid=stFileUploaderDropzone]:before{content:"Перетащите CSV сюда";font:500 16px Onest,"Segoe UI",sans-serif;color:#c0d2da}
 [data-testid=stFileUploaderDropzone] button{font-size:0!important;padding:9px 15px;min-width:134px}
 [data-testid=stFileUploaderDropzone] button>*{display:none}
 [data-testid=stFileUploaderDropzone] button:after{content:"Выбрать файл";font:600 16px/1.3 Onest,"Segoe UI",sans-serif}
-.st-key-traceLanding{position:relative;background:linear-gradient(#25424d59 1px,transparent 1px) 0 0/100% 40px,linear-gradient(90deg,#25424d59 1px,transparent 1px) 0 0/40px 100%,#0c161d;border:1px solid #25424d;
+.st-key-traceLanding{position:relative;background:linear-gradient(#5f8fa12e 1px,transparent 1px) 0 0/100% 40px,linear-gradient(90deg,#5f8fa12e 1px,transparent 1px) 0 0/40px 100%,#111f28;border:1px solid #47707f;
   isolation:isolate;overflow:hidden;border-radius:6px;margin:clamp(6px,2vh,30px) 0 7px;
   padding:clamp(36px,5vw,90px) clamp(28px,5.4vw,108px);min-height:clamp(340px,42vh,505px);justify-content:center}
 .traceIntro{max-width:66%;position:relative;z-index:1;pointer-events:none}
@@ -64,18 +64,18 @@ header[data-testid=stHeader]{height:1.75rem;background:transparent}
 }
 @media(prefers-reduced-motion:reduce){.st-key-traceNav *,.st-key-traceLanding *{animation:none!important;transition:none!important}}
 /* «А что если?»: проба на копии данных. */
-.st-key-whatif{border:1px dashed #cf8dff80;border-radius:6px;background:#101b23;padding:20px 24px}
+.st-key-whatif{border:1px dashed #cf8dff80;border-radius:6px;background:#1d303d;padding:20px 24px}
 .tryHead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .tryHead h3{margin:0;padding:0;font:600 24px/1.2 Tektur,"Segoe UI",sans-serif}
 .tryHead b{padding:4px 10px;border-radius:3px;background:#2a1a38;color:#dcb0ff;font:600 14px/1.3 "IBM Plex Mono",Consolas,monospace}
-.tryHead p{flex-basis:100%;margin:0;color:#a3b9c3;font-size:16px}
+.tryHead p{flex-basis:100%;margin:0;color:#c0d2da;font-size:16px}
 .tryBox{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.trySide{padding:16px 18px;border:1px solid #25424d;border-radius:4px;background:#0c161d;--risk:#a3d3e4}
+.trySide{padding:16px 18px;border:1px solid #47707f;border-radius:4px;background:#111f28;--risk:#a3d3e4}
 .trySide[data-level=высокий]{--risk:#ff6b84}.trySide[data-level=средний]{--risk:#ffd166}
-.trySide small,.trySide em,.trySide span{display:block;font:500 15px/1.4 Onest,"Segoe UI",sans-serif;color:#a3b9c3}
+.trySide small,.trySide em,.trySide span{display:block;font:500 15px/1.4 Onest,"Segoe UI",sans-serif;color:#c0d2da}
 .trySide strong{display:block;margin:6px 0 2px;font:600 52px/1 Tektur,"Segoe UI",sans-serif;color:var(--risk)}
 .trySide em{color:var(--risk)}.trySide span{margin:10px 0 0;color:#e9f2f5}
 .trySide ul{margin:8px 0 0;padding-left:18px;font-size:15px;line-height:1.45}.trySide li{margin:0 0 4px}
-.tryWait{align-self:center;margin:0;color:#a3b9c3;font-size:16px}
+.tryWait{align-self:center;margin:0;color:#c0d2da;font-size:16px}
 .tryAll{grid-column:1/-1;margin:0;font-size:16px}
 @media(max-width:800px){.st-key-whatif{padding:16px 14px}.trySide{padding:12px}.trySide strong{font-size:40px}}

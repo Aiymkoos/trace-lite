@@ -107,7 +107,7 @@ def neighbour_figure(network, account):
             textposition=[places.get(n["id"], n["label_at"]) for n in nodes],
             textfont=dict(size=[15 if c else 12 for c in chosen], color="#e9f2f5"),
             marker=dict(color=color, symbol=symbol, opacity=1, size=[size + 10 if c else size for c in chosen],
-                        line=dict(color=["#ffffff" if c else "#0a1016" for c in chosen],
+                        line=dict(color=["#ffffff" if c else "#070b10" for c in chosen],
                                   width=[3 if c else 1 for c in chosen])),
             hovertext=[f'{escape(n["id"])}<br>оценка {n["score"]}, {n["level"]} риск<br>{escape(n["role"])}'
                        for n in nodes],

@@ -661,11 +661,18 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const p=Trail.plan(c,860,450);
     const coords=Object.fromEntries(Object.entries(p.nodes).map(([id,[x,y]])=>[id,[12+x/p.w*296,8+y/p.h*74]]));
     const coordinates=Object.values(coords);
-    for(const r of preview(c)){
+    // Поверх линий бежит огонёк: переводы загораются по порядку, как шли деньги.
+    const steps=preview(c),runs=[];
+    ink.style.setProperty("--steps",String(steps.length));
+    steps.forEach((r,i)=>{
       const [x,y]=coords[r.sender],[u,v]=coords[r.receiver],m=(x+u)/2;
-      ink.append(svg("path",{d:"M"+x+" "+y+" C"+m+" "+y+" "+m+" "+v+" "+u+" "+v,
+      const d="M"+x+" "+y+" C"+m+" "+y+" "+m+" "+v+" "+u+" "+v;
+      ink.append(svg("path",{d,
         fill:"none",stroke:"currentColor",pathLength:1,"stroke-width":2.35,opacity:".7"}));
-    }
+      const run=svg("path",{d,class:"run",fill:"none",pathLength:1});
+      run.style.setProperty("--step",String(i));runs.push(run);
+    });
+    ink.append(...runs);
     coordinates.forEach(([cx,cy],i)=>{
       ink.append(svg("circle",{cx,cy,r:6,fill:i?"var(--panel)":"currentColor",stroke:"currentColor","stroke-width":2}));
     });

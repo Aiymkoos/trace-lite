@@ -11,11 +11,11 @@ gatherUsageStats = false
 
 [theme]
 base = "dark"
-backgroundColor = "#0a1016"
-secondaryBackgroundColor = "#101b23"
+backgroundColor = "#070b10"
+secondaryBackgroundColor = "#1d303d"
 primaryColor = "#ffb02e"
 textColor = "#e9f2f5"
-borderColor = "#25424d"
+borderColor = "#47707f"
 baseRadius = "4px"
 font = "Onest, 'Segoe UI', sans-serif"
 headingFont = "Tektur, 'Segoe UI', sans-serif"

@@ -4,14 +4,15 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#e9f2f5;font:500 14px/1.35 Onest,"Segoe UI",sans-serif}
 canvas{position:absolute;inset:0;width:100%;height:100%}
-#cases button{position:absolute;margin:0;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:#a3b9c3;cursor:pointer;
+#cases button{position:absolute;margin:0;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:#c0d2da;cursor:pointer;
  font:500 12px/1 "IBM Plex Mono",Consolas,monospace;display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .5s,background .15s,border-color .15s}
 #cases button.on{opacity:1}
 #cases button[data-level=высокий]{color:#ffb3c0}
+#cases button.turn{color:#fff;font-weight:700}
 #cases button:hover,#cases button:focus-visible{border-color:#ffb02e;background:#ffb02e14;color:#fff;outline:0}
-#line{position:absolute;margin:0;color:#a3b9c3;opacity:0;transition:opacity .5s}
+#line{position:absolute;margin:0;color:#c0d2da;opacity:0;transition:opacity .5s}
 #line.on{opacity:1}#line b{color:#fff;font-weight:600}
-#dust{position:absolute;margin:0;color:#a3b9c3;font-size:13px;opacity:0;transition:opacity .5s}
+#dust{position:absolute;margin:0;color:#c0d2da;font-size:13px;opacity:0;transition:opacity .5s}
 #dust.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
@@ -26,7 +27,7 @@ const calm=matchMedia("(prefers-reduced-motion: reduce)");
 const CALM="127,169,184",COLORS={"высокий":"255,107,132","средний":"255,209,102","низкий":"127,169,184"};
 const MAX=1000;
 let W=0,H=0,box=null,frame=null,mode="idle",data=null,born=0,start=0,quiet=0,last=0,waited=0,hover=null,visible=true,still=null;
-let mouse=[-999,-999],hubs=[],links=[],dots=[],figures=[];
+let mouse=[-999,-999],hubs=[],links=[],dots=[],figures=[],trails=[];
 
 // Постоянный набор «случайных» чисел: картинка одинаковая при каждом запуске.
 let seed=20261124;
@@ -47,6 +48,15 @@ function build(){
     hubs.map((o,j)=>[Math.hypot(o.x-h.x,o.y-h.y),j]).filter(p=>p[1]!==i).sort((a,b)=>a[0]-b[0]).slice(0,i%3===0?4:3)
       .forEach(([,j])=>{const k=Math.min(i,j)+"-"+Math.max(i,j);if(!seen.has(k)){seen.add(k);links.push([hubs[i],hubs[j]]);}});
   });
+  // История на первом экране: две цепочки по очереди, каждая идёт слева направо по пяти счетам.
+  trails=[[.6,.26,.7,.24,.6],[.3,.7,.26,.68,.3]].map(rows=>{
+    const used=new Set();
+    return rows.map((v,i)=>{
+      const u=.625+i*.082;
+      const h=hubs.filter(p=>!used.has(p)).sort((a,b)=>Math.hypot((a.u-u)*W,(a.v-v)*H)-Math.hypot((b.u-u)*W,(b.v-v)*H))[0];
+      used.add(h);return h;
+    });
+  });
   if(dots.length!==MAX)dots=Array.from({length:MAX},(_,i)=>({link:0,t:rnd(),v:.08+rnd()*.16,x:0,y:0,i}));
   dots.forEach((d,i)=>{d.link=Math.floor(i*7919%links.length);});
 }
@@ -62,6 +72,43 @@ function drawIdle(t,fade){
   }
   pen.fillStyle="rgba("+CALM+","+.75*fade+")";
   for(const h of hubs){pen.beginPath();pen.arc(h.x,h.y,2.6,0,7);pen.fill();}
+}
+// Деньги жертвы идут через чужие счета к мошеннику. Круг длится девять секунд.
+const WHO=["Жертва","Чужой счёт","Чужой счёт","Чужой счёт","Мошенник"],TONES=["37,244,200","255,176,46","255,176,46","255,176,46","255,107,132"];
+const ROUND=9,HOP=1.05;
+function drawStory(t){
+  const at=calm.matches?6:t%ROUND,path=trails[Math.floor(t/ROUND)%trails.length],g=pen;
+  if(!path||path.length<5||path.some(h=>!h))return;
+  const alpha=Math.min(1,at/.4,(ROUND-at)/.7),gone=(at-.6)/HOP;
+  g.save();g.lineCap="round";
+  for(let i=0;i<4;i++){
+    const k=smooth(Math.max(0,Math.min(1,gone-i)));if(!k)continue;
+    const a=path[i],b=path[i+1],x=a.x+(b.x-a.x)*k,y=a.y+(b.y-a.y)*k;
+    for(const [w,o] of [[9,.16],[3,1]]){
+      g.strokeStyle="rgba("+(i===3?TONES[4]:TONES[1])+","+o*alpha+")";g.lineWidth=w;
+      g.beginPath();g.moveTo(a.x,a.y);g.lineTo(x,y);g.stroke();
+    }
+  }
+  path.forEach((h,i)=>{
+    const seen=i?Math.max(0,Math.min(1,(gone-i+.12)*6)):1;if(!seen)return;
+    const c=TONES[i],age=(gone-i)*HOP,r=12;
+    if(age>0&&age<1){g.strokeStyle="rgba("+c+","+(1-age)*alpha+")";g.lineWidth=2;g.beginPath();g.arc(h.x,h.y,r+age*30,0,7);g.stroke();}
+    g.fillStyle="rgba("+c+","+.2*alpha*seen+")";g.beginPath();g.arc(h.x,h.y,r+7,0,7);g.fill();
+    g.globalAlpha=alpha*seen;g.fillStyle="#111f28";g.strokeStyle="rgb("+c+")";g.lineWidth=3;
+    g.beginPath();g.arc(h.x,h.y,r,0,7);g.fill();g.stroke();
+    g.font='600 15px Onest,"Segoe UI",sans-serif';g.textAlign="center";g.textBaseline="middle";
+    const w=g.measureText(WHO[i]).width/2+8,x=Math.max(w+4,Math.min(W-w-4,h.x)),y=h.v<.5?h.y-r-22:h.y+r+22;
+    g.fillStyle="#111f28e6";g.fillRect(x-w,y-12,w*2,24);
+    g.fillStyle=i&&i<4?"#fff":"rgb("+c+")";g.fillText(WHO[i],x,y+1);
+    g.globalAlpha=1;
+  });
+  const i=Math.floor(gone);
+  if(i>=0&&i<4){
+    const k=smooth(gone-i),a=path[i],b=path[i+1],x=a.x+(b.x-a.x)*k,y=a.y+(b.y-a.y)*k;
+    g.globalAlpha=alpha;g.fillStyle="#fff";g.beginPath();g.arc(x,y,12,0,7);g.fill();
+    g.fillStyle="#14202a";g.font='700 15px Onest,"Segoe UI",sans-serif';g.textAlign="center";g.textBaseline="middle";g.fillText("₸",x,y+1);
+  }
+  g.restore();
 }
 function ride(dt){
   for(const d of dots){
@@ -125,20 +172,29 @@ const smooth=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 
 function drawCases(time,now){
   const g=pen;
-  figures.forEach(f=>{
+  // Дела по очереди загораются ярче, и по каждому бежит огонёк: так видно, куда шли деньги.
+  const turn=!calm.matches&&!hover&&time>2600?figures[Math.floor((time-2600)/900)%figures.length]:null;
+  figures.forEach((f,i)=>{
     const grown=calm.matches?1:Math.max(0,Math.min(1,(time-f.wait-750)/500));
     if(!grown)return;
-    const look=hover&&hover!==f?.28:1,c=COLORS[f.level];
-    if(f.level==="высокий"){g.shadowColor="rgba("+c+",.9)";g.shadowBlur=hover===f?16:7;}
-    g.strokeStyle="rgba("+c+","+(hover===f?.95:.5)*grown*look+")";g.lineWidth=hover===f?1.8:1.1;
+    const look=hover&&hover!==f?.28:1,c=COLORS[f.level],lit=hover===f||turn===f;
+    if(f.level==="высокий"){g.shadowColor="rgba("+c+",.9)";g.shadowBlur=lit?16:7;}
+    g.strokeStyle="rgba("+c+","+(lit?.95:.5)*grown*look+")";g.lineWidth=lit?1.8:1.1;
     g.beginPath();
     for(const e of f.edges){if(e.n>1)continue;g.moveTo(...f.at[e.a]);g.lineTo(...f.at[e.b]);}
     g.stroke();
-    g.fillStyle="#0c161d";g.strokeStyle="rgba("+c+","+.95*grown*look+")";g.lineWidth=1.5;
+    g.fillStyle="#111f28";g.strokeStyle="rgba("+c+","+.95*grown*look+")";g.lineWidth=1.5;
     const r=Math.min(4.6,f.cell[2]*.055);
     for(const [x,y] of f.at){g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke();}
     g.shadowBlur=0;
     if(grown>.4)f.button.classList.add("on");
+    f.button.classList.toggle("turn",turn===f);
+    if(calm.matches||hover===f||grown<1||time<1900)return;
+    const n=f.edges.length,p=(now/1000*Math.max(1.5,n/3)+i*.61)%(n+1),e=f.edges[Math.floor(p)];
+    if(!e)return;
+    const k=p%1,[a,b]=[f.at[e.a],f.at[e.b]],x=a[0]+(b[0]-a[0])*k,y=a[1]+(b[1]-a[1])*k;
+    g.fillStyle="rgba(255,255,255,"+.22*look+")";g.beginPath();g.arc(x,y,6,0,7);g.fill();
+    g.fillStyle="rgba(255,255,255,"+look+")";g.beginPath();g.arc(x,y,2.6,0,7);g.fill();
   });
   if(hover&&!calm.matches){
     const path=hover.edges,c=COLORS[hover.level];
@@ -163,6 +219,7 @@ function paint(now){
     drawIdle(t,1);ride(dt);
     pen.fillStyle="rgba(180,214,226,.72)";
     for(const d of dots)pen.fillRect(d.x-.9,d.y-.9,1.8,1.8);
+    if(W>=900)drawStory(t);        // на узком экране сеть лежит под текстом, цепочка мешала бы читать
     if(!calm.matches)run();
     return;
   }
@@ -181,7 +238,7 @@ function paint(now){
     else pen.fillRect(d.x-r,d.y-r,r*2,r*2);
   }
   if(time>1000||calm.matches){$("line").classList.add("on");$("dust").classList.add("on");}
-  if(busy||time<2600&&!calm.matches||hover&&!calm.matches)run();
+  if(busy||!calm.matches)run();
 }
 function gather(now){
   dots.forEach((d,i)=>{d.from=[d.x,d.y];});

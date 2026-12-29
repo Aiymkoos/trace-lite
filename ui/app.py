@@ -49,7 +49,7 @@ def start_screen():
         else:
             st.html("""<div class="traceIntro"><span>АНАЛИЗ ПЕРЕВОДОВ</span>
             <h1>Куда ушли деньги?</h1>
-            <p>Загрузите выписку. TRACE Lite объединит связанные переводы в дела и покажет путь денег по шагам.</p>
+            <p>Мошенники прячут украденное: гонят деньги через чужие счета. Загрузите выписку, и TRACE Lite покажет весь путь.</p>
             </div>""")
         component.show_network()
         if "dataset" in state:
