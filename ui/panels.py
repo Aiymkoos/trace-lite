@@ -255,7 +255,7 @@ def assistant(result, account):
     risky = dict(zip(result.accounts.account, result.accounts.score))[account] >= HIGH_FROM
     if risky:
         api.warm_up()   # пока человек смотрит на дело, модель загружается в память
-    st.caption("Объяснение пишет ИИ на этом ноутбуке, обычно около 45 секунд." if risky else
+    st.caption("Объяснение пишет ИИ на этом ноутбуке, обычно около 50 секунд." if risky else
                "Риск счёта не высокий, поэтому объяснение готово сразу, без ИИ.")
     explain = st.button("Объясни этот счёт", icon=":material/auto_awesome:")
     st.pills("Готовые вопросы, ответ сразу", list(api.READY_QUESTIONS), selection_mode="multi",

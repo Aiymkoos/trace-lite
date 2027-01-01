@@ -427,6 +427,47 @@ def test_facts_are_written_in_full(main_analysis, account, line):
     assert line in collect_facts(main_analysis, account).text.replace("\u00a0", " ").splitlines()
 
 
+READ_BY_EYE = [
+    # Так модель ответила 1 января, и прежняя проверка это пропустила.
+    ("ACC0066", "потому что участник круга из 3 переводов: сам отправил 245 000 ₸; есть сразу в 2 делах.", CAUSE),
+    ("ACC0205", "потому что получил 6 переводов чуть ниже 50 000 ₸ и есть сразу в 2 делах.", CAUSE),
+    ("ACC0076", "потому что он первый отправитель в цепочке из 4 переводов.", CAUSE),
+    ("ACC0078", "потому что ночью отправил 5 переводов разным людям с суммой чуть ниже круглой границы 100 000 ₸.",
+     "не все эти переводы"),
+    ("ACC0177", "потому что он последний получатель. Сумма в 57 раз превышает среднюю сумму в этом файле.", "не со средней"),
+    ("ACC0105", "потому что получатель участвует в сборе денег с 11 счетов и сразу выводит их на другой счёт.",
+     "с этого счёта деньги не уходили"),
+    # А это верно: прибавка за дела была, вывел деньги сборщик, переводов под границу правда столько.
+    ("ACC0188", "потому что он участник круга и есть сразу в 3 делах, за это +5 к оценке.", None),
+    ("ACC0105", "потому что получил 273 600 ₸, которые сборщик до этого собрал с 11 счетов и сразу вывел.", None),
+    ("ACC0055", "потому что он последний получатель в цепочке, где отправлено 673 100 ₸.", None),
+    ("ACC0205", "потому что получил 6 переводов чуть ниже 50 000 ₸.", None),
+]
+
+
+@pytest.mark.parametrize("account, text, problem", READ_BY_EYE)
+def test_mistakes_found_by_reading(main_analysis, account, text, problem):
+    facts = collect_facts(main_analysis, account)
+    first = re.search(r"С чего начать проверку: операция (T\d+)", facts.text)[1]
+    whole = f"Счёт {account} получил оценку {facts.risks[account][0]} из 100, {text} Начните с {first}."
+    problems = "; ".join(check_answer(whole, facts))
+    assert problem in problems if problem else problems == ""
+
+
+def test_model_sees_what_gave_no_points_separately(main_analysis):
+    """Возможной жертве и получателю дела баллов не прибавляют, и модель не должна называть это причиной оценки."""
+    checked = 0
+    for account in main_analysis.accounts.itertuples():
+        facts = collect_facts(main_analysis, account.account)
+        aside = next((line for line in facts.text.splitlines() if line.startswith("На оценку не повлияло: ")), "")
+        checked += bool(aside)
+        assert bool(re.search(r"сразу в \d+ дел", facts.reasons)) == bool(account.extra), account.account
+        assert "сразу вывел" not in aside and "к оценке" not in aside, account.account
+        if account.level == "высокий":
+            assert "жертвой" not in facts.reasons, account.account
+    assert checked
+
+
 def test_second_attempt_can_fix_the_answer(main_analysis):
     model = FakeModel("Деньги ушли на ACC0999.", GOOD)
     result = explain(main_analysis, ACCOUNT, model)

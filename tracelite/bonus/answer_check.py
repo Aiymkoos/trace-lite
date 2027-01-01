@@ -103,13 +103,17 @@ ADVICE = re.compile(r"провер|нач[аи]", re.IGNORECASE)
 CAUSE = re.compile(r"из-за|обусловл|потому|так\s+как|основан|поскольку|причин", re.IGNORECASE)
 FEW = r"\bмал\w*\s+(?:\w+\s+){0,2}(?:операци|перевод|истори)\w*"
 SIGNS = [re.compile(sign, re.IGNORECASE) for sign in (
-    r"\bраз\w*\s+(?:выше|больше)|(?:больш|крупн|высок)\w*\s+сумм", rf"{FEW}|истории.*мало", r"\d+\s+дн[яе]", r"чуть\s+ниже")]
+    r"\bраз\w*\s+(?:выше|больше)|(?:больш|крупн|высок)\w*\s+сумм", rf"{FEW}|истории.*мало", r"\d+\s+дн[яе]", r"чуть\s+ниже",
+    r"\bв\s+\d+\s+дел(?:е|ах)\b", r"\bперв\w+\s+отправител|\bисточник")]  # за это счёт мог и не получить баллов
 USUAL = re.compile(r"\bв\s+(\d+(?:,\d+)?)\s+раз\w*\s+(?:выше|больше)\s+обычн\w*(?:\s+сумм\w*)?\s+"
                    r"(?:в\s+(?:\w+\s+)?файле|для\s+((?:\w+\s+){0,2}(?:сч[её]та|отправителя|владельца)))", re.IGNORECASE)
 FEW_A_DAY = re.compile(rf"{FEW}\s+в\s+день(?!\s+перевод)", re.IGNORECASE)
+AVERAGE = re.compile(r"\bсредн(?:ее|юю|ей|яя|его|ем|ую)\s+(?:сумм|перевод|значени)|\bв\s+среднем\b", re.IGNORECASE)
 # Слова для check_series.
 SERIES = re.compile(r"\b(отправил|перев[её]л|получил)\w*\s+(\d+)\s+перевод\w*\s+чуть\s+ниже\s+(\d+)"
                     r"(?:\s*₸)?(?:,?\s+(?:всего|на\s+(?:общую\s+)?сумму)\s+(?:на\s+)?(\d+))?", re.IGNORECASE)
+NEAR = re.compile(r"\b(\d+)\s+перевод\w*[^,.;:]*?\bчуть\s+ниже\s+(?:круглой\s+границы\s+)?(\d+)", re.IGNORECASE)
+GAVE = re.compile(r"\bвывел|\bвывод|\bотправил|\bотправля|\bперев[её]л|\bпереводи", re.IGNORECASE)
 FROM_RECEIVER = re.compile(r"\bполучил[^.;]*\bот\s+(?:\w+\s+)?получател", re.IGNORECASE)
 RECEIVER_COLLECTED = re.compile(r"\bполучатель\b(?:\s+\w+){0,4}\s+собрал", re.IGNORECASE)
 INSTRUCTION = re.compile(r"\bстрок\w+\s+[«\"]", re.IGNORECASE)
@@ -147,7 +151,7 @@ class Facts:
     """Всё, что модели разрешено знать: текст для неё самой и те же факты в удобном для проверки виде."""
     text: str
     account: str
-    reasons: str      # за что счёт получил свою оценку
+    reasons: str      # за что счёт получил свою оценку, без строк, за которые баллов нет
     operations: dict  # номер -> Operation
     accounts: set     # все счета из фактов
     risks: dict       # счёт, операция или дело -> (оценка, уровень)
@@ -470,6 +474,8 @@ def check_usual(sentence, ids, facts):
             problems.append(f"сумма в {times(to_number(ratio))} выше обычной {right}")
     if FEW_A_DAY.search(sentence):
         problems.append("в фактах нет «мало операций в день», там мало истории у отправителя")
+    if AVERAGE.search(sentence):  # среднее в файле в 5 раз больше обычной суммы
+        problems.append("в фактах сумма сравнивается с обычной, а не со средней")
     return problems
 
 
@@ -491,6 +497,16 @@ def check_series(sentence, facts):
             listed = re.search(rf"\bот\s+(?:сч[её]т\w+\s+)?((?:{name}(?:\s*,\s*|\s+и\s+)?)+)", sentence[found.end():])
             if listed and set(find_names(listed[1], facts.accounts)) - senders:
                 problems.append(f"эти переводы пришли только от {', '.join(sorted(senders))}")
+    # «5 переводов ночью с суммой чуть ниже 100 000», хотя такая сумма только у одного из них.
+    near = {found.groups() for found in NEAR.finditer(simplify_numbers(facts.text))}
+    if any(found.groups() not in near for found in NEAR.finditer(sentence)):
+        problems.append("чуть ниже круглой границы не все эти переводы")
+    # «Получатель собрал и сразу выводит деньги», хотя вывел их сборщик, а с этого счёта ничего не уходило.
+    cause = CAUSE.search(sentence)
+    if cause and not any(facts.sent) and "сборщик" not in sentence.lower() and "оценк" in sentence.lower():
+        said = sentence[cause.start():]
+        if GAVE.search(said) and not set(find_names(said, facts.accounts)) - {facts.account}:
+            problems.append("с этого счёта деньги не уходили")
     if FROM_RECEIVER.search(sentence):
         problems.append("деньги приходят от отправителя, а не от получателя")
     if RECEIVER_COLLECTED.search(sentence):

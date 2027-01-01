@@ -18,9 +18,11 @@ def collect_facts(analysis, account):
     Моделям плохо даётся счёт, поэтому минуты между шагами, проценты и количества считаем сами.
     """
     row = find_account(analysis, account)
+    why, aside = split_reasons(row["reasons"])
     lines = [
         f"Счёт: {account}. Оценка: {row['score']} из {c.MAX_SCORE}, {row['level']} риск. Роль: {row['role']}.",
-        "Причины: " + in_full("; ".join(row["reasons"])) + ".",
+        f"Причины: {why}.",
+        *([f"На оценку не повлияло: {aside}."] if aside else []),
         f"Всего у счёта {transfers(row['n_in'] + row['n_out'])}.",
     ]
     tx = account_transactions(analysis, account)
@@ -72,10 +74,21 @@ def collect_facts(analysis, account):
     sender_counts = {came["sender_account"].nunique()}
     for case in shown_cases:
         sender_counts.add(len({step["sender"] for step in case["steps"] if step["receiver"] == account}))
-    return Facts("\n".join(lines), account, in_full("; ".join(row["reasons"])), operations, accounts | {account}, risks, roles,
+    return Facts("\n".join(lines), account, why, operations, accounts | {account}, risks, roles,
                  {round(x, 2) for x in received | set(top_senders.values())},
                  {round(x, 2) for x in sent | set(top_receivers.values())},
                  top_senders, top_receivers, sender_counts)
+
+
+def split_reasons(reasons):
+    """Что дало счёту оценку и что показано рядом без баллов: роль источника и дела, за которые прибавки нет.
+
+    Пока это стояло в одной строке, модель писала «оценка 80, потому что он первый отправитель в цепочке»,
+    а такой счёт мог быть жертвой. Первая причина всегда главная, её не переносим.
+    """
+    aside = [reason for reason in reasons[1:]
+             if "Может быть жертвой" in reason or reason.startswith("Есть сразу в ") and "к оценке" not in reason]
+    return tuple(in_full("; ".join(part)) for part in ([r for r in reasons if r not in aside], aside))
 
 
 def main_partners(tx, side):
