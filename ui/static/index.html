@@ -38,6 +38,7 @@
     <div id="cueNav" role="group" aria-label="Сцены показа" hidden></div>
     <div class="utilities">
       <span class="demo">СНИМОК РАСЧЁТА</span>
+      <button class="btn" id="autoCue" hidden aria-pressed="false">Автопоказ</button>
       <button class="btn" id="showButton" hidden title="Режим показа (P)" aria-pressed="false">Показ</button>
       <button class="iconBtn" id="theme" title="Светлая тема" aria-label="Светлая тема" data-icon="sun"></button>
     </div>
@@ -46,6 +47,7 @@
 <main class="wrap">
   <noscript>Для интерактивного показа откройте файл в браузере с JavaScript.</noscript>
   <p id="status" role="alert" hidden></p>
+  <div id="cueProgress" hidden aria-hidden="true"></div>
   <div id="cueTitle" hidden></div>
   <section id="empty" hidden class="card panel"><h2>В этой выписке нет дел</h2><button class="btn" data-jump="data">К операциям</button></section>
   <section id="case" aria-labelledby="headline">
@@ -215,7 +217,7 @@
     <div id="riskTable"></div></details>
   </section>
   <section id="quality" hidden>
-    <div class="titleRow"><div><h1>Качество проверки</h1><p>Мы дали программе переводы, где правильный ответ уже известен, и сравнили. Выборка учебная.</p></div></div>
+    <div class="titleRow"><div><h1>Качество проверки</h1><p>Дали программе переводы с известным ответом и сравнили. Данные учебные.</p></div></div>
     <div id="results"></div>
   </section>
 </main>

@@ -532,6 +532,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(!$("detail").open)anchorY=e.clientY||e.target.getBoundingClientRect?.().top||0;
   },true);
   function modal(heading,...children){
+    presentation?.suspend();
     playback?.pause();machine?.pause();stopMotion();
     put("detailTitle",heading);put("detailBody",...children);
     const dialog=$("detail");
@@ -826,11 +827,11 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   function renderQuality(){
     const q=quality;
     if(!q){document.querySelector('[data-screen="quality"]').hidden=true;return;}
-    const pct=n=>n==null?"—":(100*n).toLocaleString("ru-RU",{maximumFractionDigits:1})+" %";
+    const spaced=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g," ");
+    const pct=n=>n==null?"—":(100*n).toLocaleString("ru-RU",{maximumFractionDigits:1})+"\u00a0%";
     const near=n=>Math.round(100*n);
     const noted=(block,text)=>{block.append(make("p","statNote",text));return block;};
-    const metrics=div("stats qualityStats",noted(stat("Найдено",q.found+" из "+q.total,"check"),"Столько подозрительных переводов программа нашла сама."),
-      noted(stat("Ложные тревоги",String(q.false_alarms),"flag"),"Обычные переводы, которые она отметила зря."),
+    const metrics=div("stats qualityStats",noted(stat("Ложные тревоги",String(q.false_alarms),"flag"),"Обычные переводы, которые она отметила зря."),
       noted(stat("Точность",pct(q.precision),"chart",q.precision),q.precision==null?"Тревог не было.":"Из 100 тревог верных примерно "+near(q.precision)+"."),
       noted(stat("Полнота",pct(q.recall),"signal",q.recall),q.recall==null?"Подозрительных переводов в файле нет.":"Из 100 подозрительных находит примерно "+near(q.recall)+"."));
     // Каждая точка это один подозрительный перевод из проверки: горит, если программа его нашла.
@@ -838,9 +839,11 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(q.total>0&&q.total<=400)for(let i=0;i<q.total;i++){
       const dot=make("i",i<q.found?"hit":"");dot.style.setProperty("--i",String(i));dots.push(dot);
     }
-    const field=dots.length?[div("card panel hitPanel",div("",make("h2","","Что нашла программа"),
-      make("p","muted","Одна точка — один подозрительный перевод. Горит — нашла, пустая — пропустила.")),
-      div("hits",...dots))]:[];
+    const score=make("strong","hitScore",q.found+" из "+q.total);
+    countUp(score);
+    const hero=div("card panel hitPanel",div("",score,
+      make("p","muted","Столько подозрительных переводов программа нашла сама."+(dots.length?" Пустые точки она пропустила.":""))),
+      ...(dots.length?[div("hits",...dots)]:[]));
     const details=div("card panel",make("h2","","Ошибки на проверке"));
     const table=make("table"),body=make("tbody");
     table.append(make("thead","",make("tr","",...["Тип","Операция","Данные и причины"].map(h=>make("th","",h)))),body);
@@ -851,7 +854,18 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const caveats=div("card panel",make("h2","","Ограничения"),
       ...q.limitations.map(item=>div("fact",make("p","",item))),
       note("Учебная выборка","Показатели относятся только к загруженной выборке с разметкой."));
-    put("results",metrics,...field,div("qualityBody",details,caveats));
+    const mistakes=q.missed.length+q.false_alarm_items.length;
+    const fold=make("details","fold",make("summary","","Где программа ошиблась · "+mistakes),div("qualityBody",details,caveats));
+    fold.id="qualityFold";
+    put("results",hero,metrics,...(q.fresh?[stricter(q,pct,spaced)]:[]),fold);
+  }
+  // Повторы из основной выписки все обычные. Без них переводов меньше, и найти схему труднее.
+  function stricter(q,pct,spaced){
+    const side=(name,r)=>div("strictSide",span("",name),make("strong","",r.found+" из "+r.total),
+      make("p","muted",many(r.rows,"перевод","перевода","переводов").replace(String(r.rows),spaced(r.rows))+", ложных тревог "+r.false_alarms+", точность "+pct(r.precision)));
+    return div("card panel stricter",div("",make("h2","","Проверка построже"),
+      make("p","muted",spaced(q.repeated)+" из "+spaced(q.rows)+" переводов этого файла есть и в основной выписке. Мы убрали их и посчитали заново.")),
+      side("Весь файл",q),side("Без повторов",q.fresh));
   }
   function focusMode(value){
     document.body.classList.toggle("focus",value);
@@ -892,7 +906,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   $("time").oninput=e=>playback.seek(Number(e.target.value));
   $("speed").onchange=e=>playback.speed(Number(e.target.value));
   $("expand").onclick=()=>focusMode(!document.body.classList.contains("focus"));
-  document.addEventListener("visibilitychange",()=>{if(document.hidden){machine?.pause();playback?.pause();stopMotion();}});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){presentation?.suspend();machine?.pause();playback?.pause();stopMotion();}});
   document.addEventListener("keydown",e=>{
     if($("detail").open || e.metaKey || e.ctrlKey || e.altKey || e.target.isContentEditable)return;
     const select=e.target.tagName==="SELECT";

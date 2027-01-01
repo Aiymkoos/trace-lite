@@ -253,7 +253,7 @@ figure = play_figure(play)   # в Streamlit: st.plotly_chart(figure)
 
 Тоже импортируем из `tracelite.api`.
 
-### Качество: `check_quality(file)` → `Quality`
+### Качество: `check_quality(file, known=None)` → `Quality`
 
 Файл как обычный, но с колонкой `label`: 1 для операций из схем, 0 для обычных.
 
@@ -270,6 +270,18 @@ if quality.ok:
 
 Если `ok` равно `False`, покажите `quality.errors`, а пропущенные строки лежат в `quality.skipped`. `recall` и `precision` бывают `None`, когда делить не на что:
 покажите «не посчитать», а не 0%. Подпишите, что этот файл мы придумали сами.
+
+Часть проверочного файла может повторять выписку, на которой мы писали правила. Передайте её в `known`, и функция посчитает
+ещё раз без повторов. Сравниваются все колонки, кроме номера операции.
+
+```python
+quality = check_quality("data/quality_demo.csv", known="data/transactions.csv")
+quality.repeated, quality.rows                     # 895 из 1062
+quality.fresh.found, quality.fresh.marked          # 66 из 80
+len(quality.fresh.false_alarms)                    # 3
+```
+
+Если повторов нет или кроме них ничего нет, `quality.fresh` равно `None`.
 
 ### Группы: `account_groups(result)`
 

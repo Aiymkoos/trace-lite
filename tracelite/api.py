@@ -95,12 +95,23 @@ def group_numbers(tx, shops, accounts):
     return pd.array([group_of.get(account, pd.NA) for account in accounts], dtype="Int64")
 
 
-def check_quality(file):
-    """Бонус «Качество»: файл с разметкой label -> precision, recall, пропуски, ложные тревоги."""
+def check_quality(file, known=None):
+    """Бонус «Качество»: файл с разметкой label -> precision, recall, пропуски, ложные тревоги.
+
+    known: выписка, на которой мы писали правила. Тогда в fresh лежит проверка построже: без операций, которые в ней
+    уже есть, и с оценками, посчитанными заново.
+    """
     loaded = load_csv(file)
     if not loaded.ok:
         return Quality(False, loaded.errors)
-    return replace(quality_tools.measure(loaded.df, analyse), skipped=loaded.skipped)
+    report = replace(quality_tools.measure(loaded.df, analyse), skipped=loaded.skipped)
+    source = load_csv(known) if known is not None and report.ok else None
+    if source is None or not source.ok:
+        return report
+    rest = quality_tools.without_known(loaded.df, source.df)
+    repeated = len(loaded.df) - len(rest)
+    fresh = quality_tools.measure(rest, analyse) if repeated and len(rest) else None
+    return replace(report, repeated=repeated, fresh=fresh)
 
 
 account_groups = group_tools.describe_groups

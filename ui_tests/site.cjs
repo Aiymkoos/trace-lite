@@ -58,7 +58,7 @@ class Element {
   scrollIntoView(){}
   animate(){this.animations=(this.animations||0)+1;return {cancel(){}};}
 }
-function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null,manualTime=false,animateEntry=false,show=false,boot={}}={}){
+function session({blocked=false,flags=true,reduced=false,embedded=false,empty=false,custom=null,manualTime=false,timed=false,animateEntry=false,show=false,boot={}}={}){
   const list=Array.from(html.split("<script")[0].matchAll(/<([a-z0-9]+)\b([^>]*)>/g),m=>{
     const n=new Element(m[1]);
     n.id=m[2].match(/\bid="([^"]+)"/)?.[1];
@@ -81,6 +81,8 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
   els.nav.children=list.filter(n=>n.dataset.screen);
   els.speed.value="1";
   const events={},errors=[],paints=[],plots=[],purges=[];
+  // Как в браузере: на одно событие можно подписаться несколько раз.
+  const listen=(key,fn)=>{const earlier=events[key];events[key]=earlier?e=>{earlier(e);fn(e);}:fn;};
   const doc={
     documentElement:new Element("html"),body:new Element("body"),
     getElementById:id=>els[id],
@@ -88,22 +90,26 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
     createElementNS:(_,tag)=>new Element(tag),
     querySelectorAll:q=>list.filter(n=>q==="[data-icon]"?n.dataset.icon:n.dataset.screen||n.dataset.jump),
     querySelector:q=>q.includes("quality")?els.nav.children.at(-1):q===".viewer"?list.find(n=>n.tagName==="ARTICLE"):new Element("meta"),
-    addEventListener:(key,fn)=>events[key]=fn
+    addEventListener:listen
   };
   doc.documentElement.dataset.theme="night";
   if(show)doc.body.dataset.start="show";
   const messages=[],parent={postMessage:msg=>messages.push(msg)};
   doc.body.classList.add=()=>{};doc.body.getBoundingClientRect=()=>({height:700});
   const queue=new Map();
-  let ticks=0;
+  let ticks=0,clock=0;
+  const timers=new Map();
   const frame=now=>{
+    clock=now;
+    for(const [key,job] of [...timers])if(job.when<=now&&timers.delete(key))job.fn();
     const callbacks=[...queue.values()];queue.clear();
     for(const fn of callbacks)fn(now);
   };
   const context={parent,ResizeObserver:class{observe(){}},
-    window:{parent,scrollTo(){},addEventListener:(key,fn)=>events[key]=fn},document:doc,console:{error:err=>errors.push(err)},
+    window:{parent,scrollTo(){},addEventListener:listen},document:doc,console:{error:err=>errors.push(err)},
     getComputedStyle:()=>({getPropertyValue:()=>"#ffffff"}),matchMedia:()=>({matches:reduced}),
-    setTimeout:()=>1,clearTimeout(){},
+    setTimeout:(fn,delay)=>{if(!timed)return 1;timers.set(++ticks,{fn,when:clock+delay});return ticks;},
+    clearTimeout:key=>timers.delete(key),
     requestAnimationFrame:fn=>{
       if(!manualTime)return fn();
       queue.set(++ticks,fn);return ticks;
@@ -128,7 +134,7 @@ function session({blocked=false,flags=true,reduced=false,embedded=false,empty=fa
   const render=view=>events.message({source:parent,data:{type:"streamlit:render",args:{view,key:"demo",payload:JSON.stringify(data),...boot}}});
   if(embedded)render("data");
   if(errors.length)throw errors[0];
-  return {e:els,events,paints,plots,purges,messages,render,frame,queue,enter,tab:i=>els.nav.children[i].click()};
+  return {e:els,doc,timers,events,paints,plots,purges,messages,render,frame,queue,enter,tab:i=>els.nav.children[i].click()};
 }
 
 function walk(n){
@@ -363,9 +369,81 @@ test("Показ повторяет реальные операции и пер�
   key("Digit5");assert.equal(e.stream.hidden,false);
   e.sequence.children.at(-1).click();await later();assert.match(e.amount.textContent,/405 600/);
   key("Digit6");assert.equal(e.quality.hidden,false);assert.match(e.results.textContent,/68 из 80/);
+  assert.match(e.results.textContent,/895 из 1 062 переводов.*Без повторов66 из 80167 переводов, ложных тревог 3, точность 95,7\u00a0%/);
   key("Escape");assert.equal(e.cueNav.hidden,true);
   assert.equal(e.risks.hidden,false);assert.equal(e.showButton.textContent,"Показ");
 });
+test("Шесть сцен автопоказа дожидаются всех переводов, затем останавливаются",async()=>{
+  const {e,frame,doc,queue,timers}=session({manualTime:true,timed:true});
+  e.showButton.click();
+  assert.ok(!e.autoCue.hidden);assert.equal(e.autoCue.dataset.phase,"manual");
+  e.autoCue.click();
+  const seen=[],states={};
+  const chapters=snapshot.cases.filter(c=>!c.wallets&&snapshot.linkers.ACC0188.includes(c.id));
+  const n=chapters.reduce((sum,c)=>sum+c.rows.length,0);
+  let ms=0;
+  for(;ms<85000;ms+=100){
+    frame(ms);await later();
+    const cue=doc.body.dataset.cue;
+    if(seen.at(-1)!==cue)seen.push(cue);
+    if(cue==="route"||cue==="ribbon"){
+      (states[cue]??=new Set()).add(e.kind.textContent);
+    }
+    if(cue==="machine"&&e.lab.textContent.includes(n+" / "+n))states.end=true;
+    if(e.autoCue.dataset.phase==="done")break;
+  }
+  assert.deepEqual(seen,["compare","overview","machine","route","ribbon","quality"]);
+  const c=snapshot.cases.find(c=>c.id==="D05"&&!c.wallets);
+  assert.deepEqual([...states.route],c.rows.map(t=>"Перевод · "+t.id));
+  assert.deepEqual([...states.ribbon],[...states.route]);
+  assert.ok(states.end,"Машина времени дошла до конца");
+  assert.equal(e.autoCue.dataset.phase,"done");
+  assert.ok(ms>=61000&&ms<71000);
+  assert.equal(queue.size,0);assert.equal(timers.size,0);
+  e.autoCue.click();assert.equal(doc.body.dataset.cue,"compare");
+  e.showButton.click();assert.equal(queue.size,0);
+  assert.ok(e.autoCue.hidden&&e.cueProgress.hidden&&!e.risks.hidden);
+});
+
+test("Автопоказ замораживается в скрытой вкладке и при паузе, ручной переход отменяет таймер",async()=>{
+  const {e,frame,doc,events,queue}=session({manualTime:true,timed:true});
+  const key=code=>events.keydown({code,target:{tagName:"BODY"},preventDefault(){}});
+  key("KeyP");key("KeyA");
+  for(let t=0;t<=20500;t+=100)frame(t);
+  assert.equal(doc.body.dataset.cue,"machine");
+  doc.hidden=true;events.visibilitychange();
+  const label=e.lab.textContent;
+  frame(69000);assert.equal(e.lab.textContent,label);
+  assert.equal(e.autoCue.dataset.phase,"paused");
+  doc.hidden=false;events.visibilitychange();frame(70000);
+  assert.equal(e.autoCue.dataset.phase,"paused");key("Space");
+  frame(71000);frame(71200);assert.equal(e.autoCue.dataset.phase,"running");
+  key("Space");assert.equal(e.autoCue.dataset.phase,"paused");
+  key("Digit4");assert.equal(e.autoCue.dataset.phase,"manual");
+  frame(99900);await later();assert.equal(doc.body.dataset.cue,"route");
+  assert.equal(queue.size,0);assert.equal(e.play.textContent,"Пуск");
+  key("Escape");assert.equal(e.cueNav.hidden,true);
+});
+
+test("Медленный граф не пропускает последний перевод при автоматическом показе",async()=>{
+  const {e,frame,doc,timers}=session({show:true,manualTime:true,timed:true});
+  e.autoCue.click();
+  let ms=0;
+  while(ms<36000 && !(doc.body.dataset.cue==="route" && e.play.textContent==="Пауза" && timers.size)){
+    frame(ms);await later();ms+=100;
+  }
+  assert.equal(doc.body.dataset.cue,"route");
+  assert.ok(timers.size);
+  for(const job of timers.values())job.when+=9000;
+  const delayed=ms;
+  for(;ms<=delayed+12000;ms+=100){frame(ms);await later();}
+  assert.equal(doc.body.dataset.cue,"route");
+  assert.equal(e.autoCue.dataset.phase,"running");
+  for(;ms<=delayed+20800;ms+=100){frame(ms);await later();}
+  assert.equal(doc.body.dataset.cue,"ribbon");
+  e.showButton.click();
+});
+
 test("Выход из показа возвращает исходное дело, шаг и вид",async()=>{
   const {e,tab}=session();
   tab(2);e.ribbonMode.click();e.sequence.children[2].click();await later();

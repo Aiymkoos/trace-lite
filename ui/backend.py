@@ -92,7 +92,10 @@ def quality_data(report):
         return [dict(id=r.transaction_id, explanation=" · ".join([
             stamp(r.timestamp), f"{r.sender_account} → {r.receiver_account}",
             money(r.amount), f"оценка {r.risk_score}", *r.reasons])) for r in df.itertuples()]
-    return dict(found=report.found, total=report.marked, false_alarms=len(report.false_alarms),
+    fresh = report.fresh and dict(found=report.fresh.found, total=report.fresh.marked, rows=report.fresh.rows,
+                                  false_alarms=len(report.fresh.false_alarms),
+                                  recall=report.fresh.recall, precision=report.fresh.precision)
+    return dict(rows=report.rows, repeated=report.repeated, fresh=fresh, found=report.found, total=report.marked, false_alarms=len(report.false_alarms),
                 recall=report.recall, precision=report.precision, missed=records(report.missed),
                 false_alarm_items=records(report.false_alarms),
                 limitations=["Качество рассчитано по отдельной разметке. Для выписки организаторов эталон неизвестен.",
@@ -182,7 +185,7 @@ def wallets(dataset, source):
 
 
 def quality(source):
-    report = api.check_quality(source)
+    report = api.check_quality(source, known=DEMO)
     if not report.ok:
         raise ValueError("\n".join(report.errors))
     return report

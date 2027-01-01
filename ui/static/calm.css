@@ -142,6 +142,29 @@ body:not(.focus) #history{display:flex;flex-direction:column}
  #totals{gap:0}#totals .stat{padding:12px 0}
  .sideTabs button{font-size:20px}.whyText{font-size:18px}
 }
+/* «Качество»: сколько нашла, три числа, проверка построже. Ошибки и ограничения раскрываются. */
+.hitScore{display:block;font-size:clamp(46px,4.6vw,96px);font-weight:500;line-height:1;letter-spacing:-.05em;white-space:nowrap}
+.hitPanel p{margin-top:12px;font-size:clamp(17px,1.2vw,24px)}
+#quality .titleRow p{font-size:clamp(17px,1.2vw,24px)}
+@media(min-width:741px){
+ .stats.qualityStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(24px,3vw,60px);border:0;margin:28px 0}
+ .qualityStats .stat{display:block;padding:18px 0;border:0;border-top:1px solid var(--line)}
+ .qualityStats .stat:before{display:none}
+ .qualityStats .stat .factLine{font-size:clamp(17px,1.2vw,24px);color:var(--muted)}
+ .qualityStats .stat strong{display:block;margin:8px 0 10px;font-size:clamp(34px,3vw,64px)}
+ .qualityStats .stat .statNote,.qualityStats .stat progress~.statNote{padding:0;margin:0;font-size:clamp(16px,1.1vw,22px)}
+ .qualityStats .stat progress{display:none}
+}
+.stricter{display:grid;grid-template-columns:minmax(260px,1.25fr) 1fr 1fr;align-items:center;gap:20px 40px;margin-bottom:24px}
+.stricter p{margin-top:8px;font-size:clamp(16px,1.1vw,22px)}
+.strictSide{padding-left:24px;border-left:1px solid var(--line)}
+.strictSide>span{font-size:clamp(17px,1.2vw,24px);color:var(--muted)}
+.strictSide strong{display:block;margin-top:4px;font-size:clamp(34px,3vw,64px);font-weight:500;line-height:1.1;letter-spacing:-.04em;white-space:nowrap}
+@media(max-width:740px){
+ .stricter{grid-template-columns:minmax(0,1fr)}.strictSide{padding:16px 0 0;border:0;border-top:1px solid var(--line)}
+ .stats.qualityStats{grid-template-columns:minmax(0,1fr);gap:0}.qualityStats .stat{padding:14px 0!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:none!important;box-shadow:none!important}
+ .qualityStats .stat progress{display:none}
+}
 @media(prefers-reduced-motion:reduce){.fold>summary:before{transition:none}}
 #cards .caseCard:not(:first-child) .cardRisk{margin-top:auto}
 .decide .btn{font-size:clamp(20px,1.4vw,28px)!important}

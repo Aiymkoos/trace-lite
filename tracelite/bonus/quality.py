@@ -3,6 +3,7 @@
 label: 1 значит «операция из схемы», 0 значит «обычная». Правила этой колонки не видят:
 сначала считаем оценки, и только потом сверяемся с разметкой.
 """
+from collections import Counter
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -25,6 +26,9 @@ class Quality:
     missed: pd.DataFrame = None        # пропуски: помечены, но оценка ниже высокой
     false_alarms: pd.DataFrame = None  # ложные тревоги: не помечены, но оценка высокая
     skipped: list = field(default_factory=list)  # пропущенные плохие строки: номер и причина
+    rows: int = 0             # сколько операций в проверке
+    repeated: int = 0         # сколько из них уже есть в выписке, на которой мы писали правила
+    fresh: "Quality" = None   # та же проверка без этих операций, посчитанная заново
 
 
 def measure(df, analyse):
@@ -37,11 +41,23 @@ def measure(df, analyse):
     alarm = (tx["risk_score"] >= c.HIGH_FROM).to_numpy()
     found = int((alarm & marked).sum())
     return Quality(
-        ok=True, marked=int(marked.sum()), alarms=int(alarm.sum()), found=found,
+        ok=True, rows=len(df), marked=int(marked.sum()), alarms=int(alarm.sum()), found=found,
         recall=share(found, marked.sum()), precision=share(found, alarm.sum()),
         missed=tx.loc[marked & ~alarm, SHOWN_COLUMNS].reset_index(drop=True),
         false_alarms=tx.loc[alarm & ~marked, SHOWN_COLUMNS].reset_index(drop=True),
     )
+
+
+def without_known(df, known):
+    """Операции, которых нет в known. Сравниваем все поля, кроме номера: номера в разных файлах свои.
+    Одна операция из known закрывает одну одинаковую, вторая такая же уже новая."""
+    fields = [name for name in c.REQUIRED_COLUMNS if name != "transaction_id"]
+    left = Counter(known[fields].itertuples(index=False, name=None))
+    fresh = []
+    for row in df[fields].itertuples(index=False, name=None):
+        fresh.append(left[row] == 0)
+        left[row] -= left[row] > 0
+    return df[fresh].reset_index(drop=True)
 
 
 def share(part, whole):
