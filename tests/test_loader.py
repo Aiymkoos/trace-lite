@@ -6,7 +6,7 @@ import pytest
 from conftest import DATA
 
 from tracelite.api import load_csv
-from tracelite.config import REQUIRED_COLUMNS
+from tracelite.config import COLUMN_MEANING, REQUIRED_COLUMNS
 
 HEADER = ",".join(REQUIRED_COLUMNS)
 GOOD = "T1,2026-11-01 10:00:00,A,B,5000,card,Астана,100"
@@ -135,7 +135,7 @@ def test_not_a_table(data, phrase):
 def test_missing_column_is_named(name):
     columns = [column for column in REQUIRED_COLUMNS if column != name]
     result = load(header=",".join(columns))
-    assert result.errors == [f"Нет колонки {name}."]
+    assert result.errors == [f"Нет колонки {name}. В ней должно быть: {COLUMN_MEANING[name]}."]
 
 
 def at(id, time):

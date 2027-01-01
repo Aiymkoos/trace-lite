@@ -168,7 +168,7 @@ def check_header(header, required):
     missing = [name for name in required if name not in header]
     if len(missing) == len(required):
         return ["Файл не похож на нужную таблицу CSV. Нужны колонки: " + ", ".join(required) + "."]
-    errors = [f"Нет колонки {name}." for name in missing]
+    errors = [f"Нет колонки {name}. В ней должно быть: {config.COLUMN_MEANING[name]}." for name in missing]
     named = [name for name in header if name]
     for name in dict.fromkeys(named):
         if named.count(name) > 1:

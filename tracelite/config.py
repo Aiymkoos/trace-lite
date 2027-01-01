@@ -8,6 +8,13 @@ REQUIRED_COLUMNS = [
     "transaction_id", "timestamp", "sender_account", "receiver_account",
     "amount", "channel", "city", "sender_account_age_days",
 ]
+COLUMN_MEANING = {  # что написать человеку, если колонки в файле нет
+    "transaction_id": "номер операции", "timestamp": "дата и время перевода",
+    "sender_account": "счёт отправителя", "receiver_account": "счёт получателя",
+    "amount": "сумма перевода", "channel": "способ перевода", "city": "город",
+    "sender_account_age_days": "сколько дней счёту отправителя",
+    "crypto_tx_id": "номер операции с криптовалютой", "wallet": "номер кошелька", "amount_kzt": "сумма в тенге",
+}
 MAX_ERROR_EXAMPLES = 10        # больше десяти примеров человек читать не станет
 MAX_BAD_SHARE = 0.20           # плохих строк больше пятой части: цепочки порвутся, такой файл не берём
 BAD_ROWS_ALLOWED = 3           # в коротком файле пятая часть это одна строка, поэтому до трёх прощаем всегда
