@@ -117,8 +117,9 @@ def test_accounts_of_a_skipped_row_are_marked(main_df, main_analysis):
     lines = (DATA / "transactions.csv").read_text(encoding="utf-8").replace("444100", "много", 1).splitlines()
     loaded = load_csv("\n".join(lines).encode("utf-8"))
     assert loaded.skipped == ["Строка 749 (T000748, ACC0162 → ACC0218): сумма не число «много»."]
-    text = "Пропущена строка 749 с переводом этого счёта. Оценка неточная, скорее всего занижена."
-    assert loaded.gaps == {"ACC0162": text, "ACC0218": text}
+    own = "Пропущена строка 749 с переводом этого счёта. Оценка может быть неточной."
+    near = "Пропущена строка 749 рядом с переводами этого счёта. Оценка может быть неточной."
+    assert loaded.gaps == {"ACC0012": near, "ACC0093": near, "ACC0148": near, "ACC0158": near, "ACC0162": own, "ACC0218": own}
     result = analyse(loaded.df, loaded.gaps)
     assert result.gaps == loaded.gaps and main_analysis.gaps == {}
     assert result.accounts.set_index("account").loc["ACC0162", "score"] == 0   # поэтому пометка и нужна

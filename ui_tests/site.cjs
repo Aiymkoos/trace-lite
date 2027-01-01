@@ -208,7 +208,7 @@ test("«Операции по риску» показывает операции
   assert.equal(shown,1);assert.equal(rows.length,10);assert.match(rows[0].textContent,/100/);
 });
 test("Счёт из пропущенной строки помечен в таблице и в карточке",()=>{
-  const gap="Пропущена строка 749 с переводом этого счёта. Оценка неточная, скорее всего занижена.";
+  const gap="Пропущена строка 749 с переводом этого счёта. Оценка может быть неточной.";
   const {e,tab}=session({custom:d=>{Object.values(d.accounts).forEach(a=>{a.gap="";});d.accounts.ACC0162.gap=gap;}});
   tab(1);e.accounts.click();e.query.value="ACC0162";e.query.oninput();
   const rows=walk(e.ledger).filter(n=>n.dataset.kind==="accounts");

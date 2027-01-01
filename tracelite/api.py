@@ -33,7 +33,7 @@ class Analysis:
     connectors: list        # «Связной»: счета, которые есть в двух и более делах
     safe_notes: list        # «Почему это не мошенничество»
     shops: list             # счета, похожие на магазин
-    gaps: dict = field(default_factory=dict)  # счёт -> почему его оценка неточная: строку с его переводом пропустили
+    gaps: dict = field(default_factory=dict)  # счёт -> почему его оценка может быть неточной
 
     def case(self, case_id):
         """Дело по номеру или None, если такого номера нет."""

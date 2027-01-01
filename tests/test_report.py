@@ -32,7 +32,7 @@ def test_account_pdf(main_analysis, account):
 
 def test_pdf_says_that_the_score_is_not_exact(main_analysis, monkeypatch):
     """Счёт из пропущенной строки: предупреждение есть и в PDF счёта, и в PDF дела, где он участвует."""
-    gaps = {"ACC0162": "Пропущена строка 749 с переводом этого счёта. Оценка неточная, скорее всего занижена."}
+    gaps = {"ACC0162": "Пропущена строка 749 с переводом этого счёта. Оценка может быть неточной."}
     written = []
     text = Sheet.text
     monkeypatch.setattr(Sheet, "text", lambda self, line, *args, **more: written.append(line) or text(self, line, *args, **more))
@@ -78,7 +78,7 @@ def test_reason_in_a_case_is_about_this_case(main_analysis, printed):
     case_pdf(main_analysis, "D11")
     text = " ".join(printed).replace("\u00a0", " ")
     assert ("Отправил ночью подряд 5 переводов разным людям на 502 300 ₸. Оценка из дела D10. "
-            "+10 за участие в нескольких делах") in text
+            "+5 за участие в нескольких делах") in text
     assert "Получил ночью 72 200 ₸. Оценка из дела D08" in text
     assert "круга" not in text and "сборщик" not in text
 

@@ -130,8 +130,8 @@ def test_skipped_rows_are_shown(monkeypatch, sample):
     assert "): не понятна дата «в прошлом году" in line
     sides = re.search(r", (ACC\d+) → (ACC\d+)\)", line).groups()
     gaps = app.session_state.dataset.result.gaps
-    assert gaps and set(gaps) <= set(sides)
-    assert any("Оценка этих счетов неточная" in m.value and all(a in m.value for a in gaps) for m in app.markdown)
+    assert gaps and set(gaps) & set(sides)
+    assert any("Оценка этих счетов может быть неточной" in m.value and all(a in m.value for a in gaps) for m in app.markdown)
     accounts = app.session_state.dataset.snapshot()["accounts"]
     assert {a for a in accounts if accounts[a]["gap"]} == set(gaps)   # пометка есть и на карточке счёта
 

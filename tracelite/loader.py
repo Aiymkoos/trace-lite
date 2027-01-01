@@ -2,6 +2,7 @@
 import csv
 import io
 import math
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -11,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config
+from .gaps import Transfer, find_gaps
 from .words import without_invisible
 
 
@@ -24,7 +26,7 @@ class LoadResult:
     df: pd.DataFrame = None
     summary: dict = field(default_factory=dict)
     skipped: list = field(default_factory=list)  # «Строка 17 (T16, A1 → A2): сумма не число «много».»
-    gaps: dict = field(default_factory=dict)     # счёт -> чего в его оценке не хватает из-за пропущенных строк
+    gaps: dict = field(default_factory=dict)     # счёт -> почему из-за пропущенных строк его оценка может быть неточной
 
 
 @dataclass
@@ -46,40 +48,52 @@ def load_table(file, required, id_column, parse, summary):
         return LoadResult(False, errors)
     total = len(rows) + len(bad)
     rows, errors = check_rows(rows, bad, id_column, parse)
-    skipped = [f"Строка {line}{what_was_there(bad[line], id_column)}: {'; '.join(bad[line].problems)}."
+    accounts = {row[side] for row in rows for side in SIDES if side in row}
+    skipped = [f"Строка {line}{what_was_there(bad[line].values, id_column, accounts)}: {'; '.join(bad[line].problems)}."
                for line in sorted(bad)]
     if not errors and too_many(len(skipped), total):
         errors = [f"Плохих строк слишком много: {len(skipped)} из {total}. Исправьте файл и загрузите снова."]
     if errors:
         return LoadResult(False, errors + shorten(skipped))
     df = pd.DataFrame(rows, columns=header)
-    return LoadResult(True, [], df, summary(df), skipped, find_gaps(df, bad))
+    return LoadResult(True, [], df, summary(df), skipped, gaps_after(df, bad, accounts))
 
 
-def what_was_there(row, id_column):
+def what_was_there(values, id_column, accounts):
     """« (T000748, ACC0162 → ACC0218)»: по номерам понятно, что именно не посчитано."""
-    sides = " → ".join(row.values[side] for side in SIDES if row.values.get(side))
-    known = [text for text in (row.values.get(id_column), sides) if text]
+    sides = " → ".join(side for side in find_sides(values, accounts) if side)
+    known = [text for text in (values.get(id_column), sides) if text]
     return f" ({', '.join(known)})" if known else ""
 
 
-def find_gaps(df, bad):
-    """Счета, у которых не хватает переводов. Оценку не угадываем, а честно пишем, что она неточная."""
+def find_sides(values, accounts):
+    """Отправитель и получатель испорченной строки. Без одной запятой ячейки сдвинуты, поэтому смотрим не только
+    в свои колонки, а ищем рядом два номера одного вида: «ACC0162» и «ACC0218»."""
+    cells = [value for value in values.values() if isinstance(value, str) and value]
+    for left, right in zip(cells, cells[1:]):
+        if (left in accounts or right in accounts) and re.sub(r"\d", "0", left) == re.sub(r"\d", "0", right):
+            return left, right
+    return tuple(values.get(side) for side in SIDES)
+
+
+def gaps_after(df, bad, accounts):
+    """Счета, которых коснулись пропущенные строки. Оценку не угадываем, а честно пишем, что она может быть неточной."""
     if not set(SIDES) <= set(df.columns):
         return {}
-    accounts = set(df[SIDES[0]]) | set(df[SIDES[1]])
-    lines_of = {}
-    for line in sorted(bad):
-        if not bad[line].copy:
-            for account in sorted(accounts.intersection(map(str, bad[line].values.values()))):
-                lines_of.setdefault(account, []).append(str(line))
-    return {account: gap_text(lines) for account, lines in lines_of.items()}
+    lost = [lost_transfer(line, row.values, accounts) for line, row in sorted(bad.items()) if not row.copy]
+    times = df["timestamp"].to_numpy("datetime64[us]").tolist()   # обычные даты сравниваются быстрее, чем pandas
+    taken = [Transfer(*row) for row in zip(df[SIDES[0]], df[SIDES[1]], times, df["amount"])]
+    return find_gaps(taken, lost)
 
 
-def gap_text(lines):
-    named = ", ".join(lines[:config.MAX_ERROR_EXAMPLES]) + (" и другие" if len(lines) > config.MAX_ERROR_EXAMPLES else "")
-    what = f"Пропущена строка {named}" if len(lines) == 1 else f"Пропущены строки {named}"
-    return f"{what} с переводом этого счёта. Оценка неточная, скорее всего занижена."
+def lost_transfer(line, values, accounts):
+    """Что известно о пропущенном переводе. Чего не прочитать, остаётся пустым."""
+    sender, receiver = find_sides(values, accounts)
+    time, amount = values.get("timestamp"), values.get("amount")
+    time = parse_time(time) if isinstance(time, str) else time
+    amount = parse_number(amount, False) if isinstance(amount, str) else amount
+    return Transfer(sender, receiver, time and time.replace(tzinfo=None),
+                    None if amount is None or amount_problems(amount) else amount, line)
 
 
 def too_many(bad, total):
@@ -260,7 +274,7 @@ def drop_time_zone(rows, bad):
         if time.utcoffset() == main:
             good.append(values | {"timestamp": time.replace(tzinfo=None)})
         else:
-            bad[line] = BadRow(values, [f"другой часовой пояс ({zone_name(time)}, а в файле {usual})"])
+            bad[line] = BadRow(values | {"timestamp": None}, [f"другой часовой пояс ({zone_name(time)}, а в файле {usual})"])
     return good, []
 
 

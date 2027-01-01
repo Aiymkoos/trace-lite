@@ -500,12 +500,23 @@ def test_possible_victim_never_becomes_high():
     assert victim["reasons"][-1].endswith(" и другие. За дела, где он источник, баллов нет: он мог быть жертвой")
 
 
+def test_receiving_money_gives_no_points(main_analysis):
+    """Получить перевод не вина. Дело в причинах есть, а баллов за него нет."""
+    rows = main_analysis.accounts.set_index("account")
+    assert rows.loc["ACC0097", ["score", "extra"]].tolist() == [48, 0]
+    assert rows.loc["ACC0097", "reasons"][-1].endswith("За дела, где он только получил деньги, баллов нет")
+    assert rows[rows["extra"] > 0]["extra"].to_dict() == {"ACC0188": 5, "ACC0090": 5}
+
+
 def test_every_account_with_several_cases_in_the_real_file(main_analysis):
     for connector in main_analysis.connectors:
         row = account(main_analysis, connector["account"])
         roles = [main_analysis.case(i)["roles"][connector["account"]] for i in connector["case_ids"]]
-        assert row["extra"] == 5 * max(0, len(roles) - roles.count("источник") - 1)
+        active = [i for i, role in zip(connector["case_ids"], roles)
+                  if role != "источник" and main_analysis.case(i)["points"][connector["account"]] > 0]
+        assert row["extra"] == 5 * max(0, len(active) - 1)
         assert ("он мог быть жертвой" in row["reasons"][-1]) == ("источник" in roles)
+        assert ("он только получил деньги" in row["reasons"][-1]) == (len(roles) > len(active) + roles.count("источник"))
         assert all(case_id in row["reasons"][-1] for case_id in connector["case_ids"])
         if set(roles) <= {"источник", "получатель"} and row["role"] == "источник":
             assert row["level"] == "средний"

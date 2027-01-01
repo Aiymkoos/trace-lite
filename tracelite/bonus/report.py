@@ -97,7 +97,7 @@ def case_pdf(analysis, case_id, wallets=(), explanation=None):
     write_roles(sheet, analysis, case)
     unsure = [account for account in case["accounts"] if account in analysis.gaps]
     if unsure:
-        sheet.text(f"Оценка неточная, часть строк файла пропущена: {', '.join(unsure)}.", bold=True)
+        sheet.text(f"Оценка может быть неточной, часть строк файла пропущена: {', '.join(unsure)}.", bold=True)
     sheet.heading("Что происходило по шагам")
     write_transactions(sheet, tx)
     links = [link for link in wallets if link["case_id"] == case_id]
