@@ -67,6 +67,7 @@
  .traceBrand span{font-size:13px}
  .st-key-traceStart>*,.st-key-traceStart>* *:is([data-testid=stFileUploader],section,button){width:100%!important;max-width:none!important}
  .st-key-traceStart{align-items:stretch}
+ .st-key-traceStart [data-testid=stElementContainer]:has([data-testid=stFileUploader]),.st-key-traceStart [data-testid=stFileUploaderDropzone] :is(span:has(button),button){width:100%!important;min-width:0}
  .st-key-traceLanding:has(.done){min-height:440px}
  .nextWords p{font-size:17px}
 }
