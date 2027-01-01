@@ -476,18 +476,20 @@ def test_possible_victim_never_becomes_high():
     result = run(rows)
     victim = account(result, "A0")
     assert kinds(result).count("Цепочка") == 8 and victim["role"] == "источник"
-    assert victim["score"] == 69 and victim["level"] == "средний"
+    assert (victim["score"], victim["extra"], victim["level"]) == (54, 0, "средний")
     assert "Может быть жертвой" in victim["reasons"][0]
-    assert victim["reasons"][-1].startswith("Есть сразу в 8 делах: ") and "и другие, за это +15" in victim["reasons"][-1]
+    assert victim["reasons"][-1].startswith("Есть сразу в 8 делах: D01 источник, ")
+    assert victim["reasons"][-1].endswith(" и другие. За дела, где он источник, баллов нет: он мог быть жертвой")
 
 
 def test_every_account_with_several_cases_in_the_real_file(main_analysis):
     for connector in main_analysis.connectors:
         row = account(main_analysis, connector["account"])
-        assert row["extra"] == 5 * (connector["count"] - 1)
+        roles = [main_analysis.case(i)["roles"][connector["account"]] for i in connector["case_ids"]]
+        assert row["extra"] == 5 * max(0, len(roles) - roles.count("источник") - 1)
+        assert ("он мог быть жертвой" in row["reasons"][-1]) == ("источник" in roles)
         assert all(case_id in row["reasons"][-1] for case_id in connector["case_ids"])
-        roles = {main_analysis.case(i)["roles"][connector["account"]] for i in connector["case_ids"]}
-        if roles <= {"источник", "получатель"} and row["role"] == "источник":
+        if set(roles) <= {"источник", "получатель"} and row["role"] == "источник":
             assert row["level"] == "средний"
     others = set(main_analysis.accounts["account"]) - {x["account"] for x in main_analysis.connectors}
     assert not main_analysis.accounts.set_index("account").loc[sorted(others), "extra"].any()

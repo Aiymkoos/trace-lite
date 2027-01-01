@@ -78,7 +78,7 @@ def score_accounts(book, schemes, cases, tx_scores, tx_reasons):
     for account in book.accounts:
         parts = sorted(parts_of[account], key=lambda part: -part[0])
         score = account_score(book, account, parts, tx_scores)
-        more = extra_case_points(score, len(cases_of[account]))
+        more = extra_case_points(score, sum(case["roles"][account] != c.SOURCE for case in cases_of[account]))
         score += more
         rows.append({
             "account": account, "score": score, "extra": more, "level": level(score),
@@ -106,7 +106,10 @@ def account_score(book, account, parts, tx_scores):
 
 
 def extra_case_points(score, n_cases):
-    """Прибавка за участие в нескольких делах. Поднять счёт до высокого риска она не может."""
+    """Прибавка за участие в нескольких делах. Поднять счёт до высокого риска она не может.
+
+    Дела, где счёт был источником, сюда не входят: там он мог быть жертвой, а за это баллы не добавляют.
+    """
     limit = c.MAX_SCORE if score >= c.HIGH_FROM else c.MAX_SCORE_WITHOUT_SCHEME
     return min(c.EXTRA_CASE_POINTS * max(n_cases - 1, 0), limit - score)
 
@@ -121,6 +124,8 @@ def add_cases_reason(reasons, account, cases, more):
         text += " и другие"
     if more:
         text += f", за это +{more} к оценке"
+    if any(case["roles"][account] == c.SOURCE for case in cases):
+        text += ". За дела, где он источник, баллов нет: он мог быть жертвой"
     return reasons[:c.MAX_REASONS - 1] + [text]
 
 
