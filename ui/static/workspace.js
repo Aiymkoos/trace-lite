@@ -382,6 +382,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
       });
       if(compare==="ribbon")drawRibbon(i);
       if(chart && drawn!==-1)follow(i);
+      showStep(i);
     }
     put("play",icon(state.playing?"pause":again?"again":"play"),state.playing?"Пауза":again?"Повтор":i?"Дальше":"Пуск");
     $("play").disabled=$("time").disabled=$("speed").disabled=!last;
@@ -402,13 +403,14 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   const ownOf=tx=>tx.cases.map(id=>jumpTo(id)?.title).find(kind=>OWN[kind]);
   function markButtons(){
     const saved=current && marked(current);
-    put("review",icon(saved?"check":"flag"),saved?reviews[current.id].status:"Отметить для проверки");
+    put("review",icon(saved?"check":"flag"),saved?reviews[current.id].status:"Принять решение");
     pressed($("review"),saved);
     $("review").classList.toggle("stamped",saved);
     put("sealReview","Отмечено");$("sealReview").hidden=!saved;
     $("bars").hidden=saved;
     $("review").title="Статус и заметки по делу";
     put("marked",icon("flag"),"Отмечено · "+marks.size);
+    $("marked").hidden=!demo.review||!marks.size&&!markOnly;      // пока отметок нет, кнопка не нужна
     pressed($("marked"),markOnly);
   }
   function openCase(item,step=0,prepareOnly=false){
@@ -431,9 +433,9 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     $("ownMark").hidden=$("ownNote").hidden=!own;
     if(own){put("ownMark",ownTag(item.title));put("ownNote",make("b","","Наш признак. "),own);}
     $("choose").setAttribute("aria-label",item.title+" · Выбрать другое дело");
-    $("review").hidden=$("marked").hidden=!demo.review;
+    $("review").hidden=!demo.review;
     markButtons();
-    printStory(item);
+    printStory(item);printWhy(item);
     $("wallet").hidden=!cases.some(c=>c.id===item.id && c.wallets);
     pressed($("wallet"),!!item.wallets);
     $("walletKey").hidden=!item.wallets;
@@ -537,9 +539,14 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     dialog.scrollTop=0;
     if(boot.key && dialog.getBoundingClientRect){
       const h=dialog.getBoundingClientRect().height;
-      const y=Math.max(8,Math.min(anchorY-h*.42,window.innerHeight-h-8));
-      dialog.style.top=y+"px";
-      dialog.scrollIntoView({block:"center"});
+      // Окно сайта выше экрана, поэтому середину берём у той части, которую человек видит сейчас.
+      let y=anchorY-h*.42;
+      try{
+        const frame=window.frameElement?.getBoundingClientRect(),room=parent.innerHeight-(parent.innerWidth<=800?90:0);
+        if(frame&&room>0)y=(room-h)/2-frame.top;
+      }catch{}
+      dialog.style.top=Math.max(8,Math.min(y,window.innerHeight-h-8))+"px";
+      dialog.scrollIntoView({block:"nearest"});
     }
     $("close").focus({preventScroll:true});
   }
@@ -690,6 +697,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
   }
   // Таблица стоит под делами. Кнопка ведёт прямо к ней: операции идут от самых рискованных.
   $("byRisk").onclick=()=>{
+    unfold("riskTable");
     if(accountMode)$("transactions").onclick();
     $("riskTable").scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
   };
@@ -877,6 +885,8 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();
   };
   $("play").onclick=togglePlayback;
+  $("whyTab").onclick=()=>sideTab("why");
+  $("stepsTab").onclick=()=>sideTab("steps");
   $("prev").onclick=()=>playback.seek(playback.position-1);
   $("next").onclick=()=>playback.seek(playback.position+1);
   $("time").oninput=e=>playback.seek(Number(e.target.value));

@@ -1,0 +1,72 @@
+/* Спокойная оболочка. Одна главная кнопка на экран, меньше рамок и подписей, крупнее текст. Подключена последней. */
+.traceBrand span{font-size:15px;color:#cbc6be}
+.st-key-traceNav label[data-baseweb=radio] p{font-size:19px}
+.st-key-traceNav label[data-baseweb=radio] [data-testid=stCaptionContainer] p{font-size:15px}
+.st-key-traceNav label[data-baseweb=radio]:has(input:checked)+label:before{animation:none}
+.st-key-traceNav [role=radiogroup]{border-color:#2e2e33;box-shadow:none}
+.st-key-traceNav label[data-baseweb=radio]{border-left-color:#2e2e33}
+.st-key-traceLanding{border-color:#2e2e33;box-shadow:none}
+.traceIntro>span{display:none}
+
+/* Первый экран: «Выбрать файл» это главная кнопка, «Демо-данные» рядом и тише. */
+.traceIntro h1{font-size:clamp(46px,5.4vw,104px)}
+.traceIntro p{font-size:clamp(19px,1.55vw,30px);color:#e2ddd5;margin-bottom:22px}
+.st-key-traceLanding:not(:has(.done)){min-height:clamp(500px,76vh,980px)}
+.st-key-traceStart{position:relative;z-index:1;gap:14px;align-items:flex-start}
+.st-key-traceStart>*{width:auto!important;flex:none}
+.st-key-traceStart [data-testid=stElementContainer]:has([data-testid=stFileUploader]),.st-key-traceStart [data-testid=stFileUploader]{width:min(320px,86vw)!important;flex:none}
+.st-key-traceStart [data-testid=stFileUploaderDropzone]{position:relative;flex-direction:column;align-items:flex-start;gap:12px;min-height:0;padding:0;border:0;background:none;pointer-events:auto}
+.st-key-traceStart [data-testid=stFileUploaderDropzone]:before{content:"или перетащите файл CSV сюда";order:2;font-size:16px;color:#cbc6be}
+.st-key-traceStart [data-testid=stFileUploaderDropzone] button{min-width:290px;min-height:66px;padding:12px 30px;border:0;border-radius:12px;background:#f7f2ea;color:#161412;transition:background .18s}
+.st-key-traceStart [data-testid=stFileUploaderDropzone] button:hover{background:#fff}
+.st-key-traceStart [data-testid=stFileUploaderDropzone] button:focus-visible{outline:3px solid #ff4b33;outline-offset:3px}
+.st-key-traceStart [data-testid=stFileUploaderDropzone] button:after{content:"Загрузить выписку  →";font-size:21px;font-weight:650}
+.st-key-try_demo button{min-height:66px;padding:12px 26px;border:1px solid #6a6a71;border-radius:12px;background:#0b0b0cb3;color:#f7f2ea}
+.st-key-try_demo button p{font-size:19px;font-weight:600}
+.st-key-try_demo button:hover{border-color:#f7f2ea;color:#fff}
+
+/* После загрузки: сколько дел нашли и одна кнопка дальше. */
+.traceIntro.done p{font-size:clamp(18px,1.35vw,26px);margin:0}
+.st-key-traceNext{padding:18px 26px;box-shadow:none}
+.nextWords p{font-size:19px}
+.st-key-traceNext button{min-height:62px;box-shadow:none!important}
+.st-key-traceNext button p{font-size:20px}
+.st-key-traceTop [data-testid=stExpander] details{border-color:transparent;background:none}
+.st-key-traceTop [data-testid=stExpander] summary p{font-size:17px;color:#cbc6be}
+.st-key-traceTop [data-testid=stExpander] summary{padding-left:2px}
+
+/* Под делом: сначала ИИ, остальное свёрнуто. */
+.st-key-caseMore [data-testid=stExpander] details{border-color:#2e2e33}
+.st-key-caseMore [data-testid=stExpander] summary p{font-size:18px;font-weight:600}
+.st-key-caseMore h3{font:600 clamp(27px,2vw,40px)/1.15 Onest,"Segoe UI",sans-serif;letter-spacing:-.03em}
+.st-key-caseMore [data-testid=stCaptionContainer] p,.st-key-caseMore label p{font-size:16px}
+.st-key-tryBox [data-testid=stExpander] details{border-color:#2e2e33}.st-key-tryBox [data-testid=stExpander] summary p{font-size:18px;font-weight:600}
+.st-key-whatif{border:0;background:none;padding:4px 2px}
+
+@media(min-width:1150px){.traceBrand b{font-size:1.75rem}}
+@media(max-width:800px){
+ .st-key-traceLanding:not(:has(.done)){min-height:min(640px,calc(100svh - 190px))}
+ .traceIntro h1{font-size:clamp(44px,13vw,64px)}.traceIntro p{font-size:19px;line-height:1.4}
+ .st-key-traceStart{flex-direction:column;gap:20px}
+ .st-key-traceStart>*,.st-key-traceStart [data-testid=stFileUploader],.st-key-traceStart button{width:100%!important}
+ .st-key-traceStart [data-testid=stFileUploaderDropzone]:before{display:none}
+ .st-key-traceNav label[data-baseweb=radio] p{font-size:14px}
+ .st-key-traceNext{padding:16px 18px}
+}
+/* Большой экран и проектор: меню читается из конца зала. */
+@media(min-width:1600px){
+ .st-key-traceNav label[data-baseweb=radio] p{font-size:23px}
+ .st-key-traceNav label[data-baseweb=radio] [data-testid=stCaptionContainer] p{font-size:18px}
+ .traceBrand span{font-size:17px}.nextWords p,.st-key-traceNext button p{font-size:23px}
+ .st-key-traceStart [data-testid=stFileUploaderDropzone] button{min-height:78px;min-width:350px}
+ .st-key-traceStart [data-testid=stElementContainer]:has([data-testid=stFileUploader]),.st-key-traceStart [data-testid=stFileUploader]{width:370px!important}
+ .st-key-traceStart [data-testid=stFileUploaderDropzone] button:after{font-size:25px}.st-key-traceStart [data-testid=stFileUploaderDropzone]:before{font-size:19px}
+ .st-key-try_demo button{min-height:78px;padding-inline:32px}.st-key-try_demo button p{font-size:23px}
+}
+@media(max-width:800px){
+ .traceBrand span{font-size:13px}
+ .st-key-traceStart>*,.st-key-traceStart>* *:is([data-testid=stFileUploader],section,button){width:100%!important;max-width:none!important}
+ .st-key-traceStart{align-items:stretch}
+ .st-key-traceLanding:has(.done){min-height:440px}
+ .nextWords p{font-size:17px}
+}

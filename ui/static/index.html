@@ -63,11 +63,12 @@
         </div>
       </div>
       <div class="actions">
-        <button class="iconBtn box finderAction" id="findCase" data-icon="search" hidden aria-label="Поиск по выписке"></button>
-        <button class="btn" id="pinCase" hidden>На доску</button>
-        <button class="btn" id="machineCase" hidden>Машина времени</button>
         <button class="btn ghost" id="wallet" data-icon="wallet" aria-pressed="false" hidden>Кошельки</button>
-        <button class="btn" id="review" aria-pressed="false" hidden></button>
+        <div class="lens" role="group" aria-label="Что показать в деле">
+          <button id="routeLens" aria-pressed="true" data-icon="chain">Путь денег</button>
+          <button id="linksLens" aria-pressed="false" data-icon="graph">Связи счёта</button>
+        </div>
+        <button class="iconBtn box finderAction" id="findCase" data-icon="search" hidden aria-label="Поиск по выписке"></button>
       </div>
     </div>
     <div class="focusMast">
@@ -75,10 +76,6 @@
     </div>
     <div id="story" class="card" role="group" aria-label="Что случилось" hidden></div>
     <div id="tour" class="card" role="region" aria-label="Расследование за минуту" aria-live="polite" hidden></div>
-    <div class="lensRow"><div class="lens" role="group" aria-label="Что показать в деле">
-      <button id="routeLens" aria-pressed="true" data-icon="chain">Путь денег</button>
-      <button id="linksLens" aria-pressed="false" data-icon="graph">Связи счёта</button>
-    </div><p id="ownNote" hidden></p></div>
     <div id="links" class="links" hidden>
       <div class="linkField">
         <div class="linkHead">
@@ -152,28 +149,37 @@
           </label>
         </div>
       </article>
-      <aside class="card history" id="history" aria-label="Хронология дела">
+      <aside class="card history" id="history" aria-label="Причины и хронология дела" data-tab="why">
+        <div class="sideTabs" role="group" aria-label="Что показать рядом с графом">
+          <button id="whyTab" aria-pressed="true">Причины</button><button id="stepsTab" aria-pressed="false">Хронология</button></div>
+        <div id="whyBox"><div id="why"></div><p id="ownNote" hidden></p></div>
         <div class="stub">
           <div class="serial"><span id="folio"></span><i id="bars" aria-hidden="true"></i><span id="sealReview" hidden>На проверке</span></div>
           <div class="historyTop"><h2>Хронология</h2><span id="counter"></span></div>
         </div>
         <div id="sequence"></div>
         <div class="tear"><button class="related" id="linker" hidden></button></div>
+        <div class="decide"><button class="btn primary" id="review" aria-pressed="false" hidden></button></div>
       </aside>
     </div>
-    <div class="toolbar" id="caseActions"></div>
+    <details class="fold" id="caseFold"><summary>Ещё инструменты</summary>
+      <div class="toolbar" id="caseActions"></div>
+      <div class="bar"><button class="btn" id="pinCase" hidden>На доску</button>
+        <button class="btn" id="machineCase" hidden>Машина времени</button></div>
+    </details>
   </section>
   <section id="data" hidden>
     <div class="titleRow"><div><h1>Выписка</h1><p id="filename"></p></div>
       <div class="actions">
         <button class="iconBtn box finderAction" id="findData" data-icon="search" hidden aria-label="Поиск по выписке"></button>
-        <button id="csv" class="btn" data-icon="download">Скачать CSV</button>
-        <button id="tourData" class="btn" data-icon="play" hidden>Расследование за минуту</button>
         <button class="btn primary" data-jump="risks">Перейти к рискам <i data-icon="arrow"></i></button>
       </div>
     </div>
     <div id="totals" class="stats"></div>
     <div id="cueSample" hidden></div>
+    <details class="fold" id="dataFold"><summary>Все переводы и счета</summary>
+    <div class="bar"><button id="csv" class="btn" data-icon="download">Скачать CSV</button>
+      <button id="tourData" class="btn" data-icon="play" hidden>Расследование за минуту</button></div>
     <div id="dataTable"><div class="card ledger">
       <div class="tableHead">
         <div class="switch"><button id="transactions" aria-pressed="true">Операции</button><button id="accounts" aria-pressed="false">Счета</button></div>
@@ -184,27 +190,29 @@
       </div>
       <div id="ledger"></div><div class="toolbar pager" id="pager"></div>
     </div>
-    </div><p class="footnote">В автономной версии показана учебная выписка. Для загрузки своего CSV откройте приложение Streamlit.</p>
+    </div></details><p class="footnote">В автономной версии показана учебная выписка. Для загрузки своего CSV откройте приложение Streamlit.</p>
   </section>
   <section id="risks" hidden>
     <div class="titleRow">
-      <div><h1>Самые опасные дела</h1><p>Дело — это переводы, похожие на одну схему. Нажмите на карточку и увидите путь денег.</p></div>
-      <div class="actions"><button class="iconBtn box finderAction" id="findRisk" data-icon="search" hidden aria-label="Поиск по выписке"></button>
-        <button id="tourRisks" class="btn" data-icon="play" hidden>Расследование за минуту</button>
-        <button class="btn" id="marked" aria-pressed="false" hidden></button><button class="btn" id="byRisk" data-icon="db">Операции по риску</button></div>
+      <div><h1>Самые опасные дела</h1><p>Нажмите на карточку и увидите путь денег.</p></div>
+      <div class="actions"><button class="btn" id="marked" aria-pressed="false" hidden></button>
+        <label class="search"><i data-icon="search"></i><input type="search" id="caseQuery" placeholder="Дело, счёт или схема" aria-label="Фильтр дел"></label></div>
     </div>
     <div id="kinds" role="group" aria-label="Какие схемы показать" hidden></div>
     <p id="kindHint" role="status" hidden></p>
-    <div class="toolbar"><h2 id="caseCount"></h2><label class="search"><i data-icon="search"></i><input type="search" id="caseQuery" placeholder="Дело, счёт или схема" aria-label="Фильтр дел"></label></div>
+    <h2 id="caseCount" role="status"></h2>
     <div id="cards"></div>
     <div id="moreCases"></div>
-    <div class="partHead" id="toolsHead"><h2>Разобраться глубже</h2><p>Сравнение оценок, история счёта, ваши отметки и доска.</p></div>
+    <details class="fold" id="toolsFold"><summary>Разобраться глубже</summary>
+    <div class="bar"><button id="tourRisks" class="btn" data-icon="play" hidden>Расследование за минуту</button>
+      <button class="iconBtn box finderAction" id="findRisk" data-icon="search" hidden aria-label="Поиск по выписке"></button></div>
     <div id="bench" class="toolbar"></div>
     <p id="benchHint" hidden></p>
     <div id="lab"></div>
-    <div id="extras"></div>
-    <div class="partHead" id="tableHead"><h2>Все переводы</h2><p>Полный список, самые опасные сверху.</p></div>
-    <div id="riskTable"></div>
+    <div id="extras"></div></details>
+    <details class="fold" id="riskFold"><summary>Все переводы по риску</summary>
+    <div class="bar"><button class="btn" id="byRisk" data-icon="db">Операции по риску</button></div>
+    <div id="riskTable"></div></details>
   </section>
   <section id="quality" hidden>
     <div class="titleRow"><div><h1>Качество проверки</h1><p>Мы дали программе переводы, где правильный ответ уже известен, и сравнили. Выборка учебная.</p></div></div>

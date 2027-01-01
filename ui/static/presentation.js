@@ -93,6 +93,7 @@
       previous={screen,current,step:playback?.drawn||0,mode:compare,panel,
         focusAccount,dateIndex,moment:machine?.position,pair:pair.slice(),page,rate:$("speed").value};
       document.body.classList.toggle("showing",true);
+      for(const id of ["bench","dataTable","riskTable","caseActions"])unfold(id);      // на показе всё раскрыто
       $("cueNav").hidden=$("cueKeys").hidden=false;
       button.replaceChildren(icon("close"),span("","Выйти"));
       pressed(button,true);title(button,"Закрыть показ (Esc)");

@@ -11,12 +11,12 @@
         text:()=>lesson.rows[0].amount+" ушли со счёта "+lesson.rows[0].sender+". Риск "+lesson.score+" из 100, поэтому это дело наверху списка."},
       {on:"face",go(){changeLens("route");changeMode(false,false);playback.seek(0);playback.play();},head:"Куда ушли деньги",
         text:()=>"Смотрите на карту: деньги бегут от счёта к счёту. Весь путь занял "+lesson.duration+"."},
-      {on:"history",go(){},head:"Почему это странно",
+      {on:"history",go(){sideTab("why");},head:"Почему это странно",
         text:()=>"Каждый счёт держал деньги не дольше "+minutes()+" минут и почти всё отправил дальше. Так работают счета-посредники."},
       {on:"links",go(){playback.pause();changeLens("links",lesson.rows[0].receiver);},head:"Кто ещё рядом",
         text:()=>"Это соседи счёта "+lesson.rows[0].receiver+". Красные тоже с высоким риском. Нажмите на любой, и он станет центром."},
       {on:"review",go(){changeLens("route");},head:"Решает человек",
-        text:()=>"Программа никого не обвиняет. Кнопка «Отметить для проверки» отправит дело в «Центр решений»."}
+        text:()=>"Программа никого не обвиняет. Кнопка «Принять решение» отправит дело в «Центр решений»."}
     ];
     const mark=on=>{for(const s of steps)$(s.on).classList.toggle("guided",s.on===on);};
     function show(i){

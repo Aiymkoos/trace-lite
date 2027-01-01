@@ -73,7 +73,7 @@ def receive(key):
         state.focus_account, state.focus_new = target, True
     tried = event.get("tryTx")
     if selected and tried in selected["tx_ids"]:
-        state.try_tx = tried
+        state.try_tx, state.try_case = tried, (state.revision, selected["id"])
     if isinstance(event.get("annotations"), dict):
         state.annotations = event["annotations"]
 

@@ -1,6 +1,8 @@
 # Без этой строки чистый Streamlit при первом запуске спрашивает Email и ждёт Enter.
 # enableStaticServing отдаёт шрифты из папки static, чтобы сайт работал без интернета.
 [server]
+# Слежка за файлами программы после каждого действия останавливала сайт на несколько секунд.
+fileWatcherType = "none"
 showEmailPrompt = false
 enableStaticServing = true
 # Таблица переводов идёт в браузер сжатой: 56 КБ вместо 430 КБ.

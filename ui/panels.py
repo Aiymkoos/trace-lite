@@ -251,7 +251,6 @@ def assistant(result, account):
     state = st.session_state
     place = f"{state.revision}_{account}"
     risky = dict(zip(result.accounts.account, result.accounts.score))[account] >= HIGH_FROM
-    st.markdown("#### ИИ-следователь")
     if risky:
         api.warm_up()   # пока человек смотрит на дело, модель загружается в память
     st.caption("Объяснение пишет ИИ на этом ноутбуке, обычно около 45 секунд." if risky else
@@ -299,7 +298,7 @@ def assistant(result, account):
 
 def dossier(result, case, account, answer):
     state = st.session_state
-    with st.expander("Досье PDF и выгрузка", expanded=True):
+    with st.expander("Досье PDF и выгрузка", expanded=bool(state.pdf)):
         choice = st.radio("Материалы", ["Счёт", "Дело"] if case else ["Счёт"], horizontal=True)
         target = case["id"] if choice == "Дело" else account
         if st.button("Подготовить досье"):
@@ -336,7 +335,7 @@ def what_if(case):
     dataset, place = state.dataset, f"{state.revision}_{case['id']}"
     table = dataset.original.set_index("transaction_id")
     with st.container(key="whatif"):
-        st.html("""<div class="tryHead"><h3>А что если?</h3><b>Проба, не настоящие данные</b>
+        st.html("""<div class="tryHead"><b>Проба, не настоящие данные</b>
         <p>Подвиньте сумму или время перевода и посмотрите, что скажет программа. Файл и отчёты не меняются.</p></div>""")
         left, right = st.columns([1, 1], gap="large")
         with left:
@@ -381,8 +380,6 @@ def case_tools():
     case = result.case(state.selected)
     if case is None and result.cases:
         case = result.cases[0]
-    if case and config.WHAT_IF:
-        what_if(case)
     accounts = list(result.accounts.account)
     if case:
         accounts = case["accounts"]
@@ -392,9 +389,10 @@ def case_tools():
     key = f"detail_{state.revision}_{state.selected}"
     if state.pop("focus_new", False) and focus:
         state[key] = focus
-    left, right = st.columns([3, 2], gap="large")
+    # На виду один вопрос к ИИ. Проба, досье и таблицы свёрнуты рядом.
+    left, right = st.container(key="caseMore").columns([3, 2], gap="large")
     with left:
-        st.subheader("Счёт в деле " + case["id"] if case else "Счёт из выписки")
+        st.subheader("Спросить ИИ о счёте")
         scores = dict(zip(result.accounts.account, result.accounts.score))
         here = case["points"] if case else {}     # сначала главный в этом деле, а не тот, кто отличился в другом
         riskiest = max(range(len(accounts)), key=lambda i: (here.get(accounts[i], 0), scores[accounts[i]]))
@@ -412,3 +410,8 @@ def case_tools():
         with st.expander(f"Связи счёта {account} таблицей"):
             depth = st.radio("Показать соседей", list(VIEWS), horizontal=True, format_func=VIEWS.get)
             neighbours(result, account, depth)
+    if case and config.WHAT_IF:
+        # Кнопка «А что если?» в окне дела раскрывает этот блок.
+        with st.container(key="tryBox"), st.expander("А что если изменить сумму или время?",
+                                                     expanded=state.get("try_case") == (state.revision, case["id"])):
+            what_if(case)

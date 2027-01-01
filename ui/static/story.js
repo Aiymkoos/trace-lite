@@ -96,3 +96,43 @@
       if(current===item&&screen==="case"&&playback&&!playback.playing&&playback.drawn===0&&rows.length>1&&!tour.active()&&!document.hidden)playback.play();
     },1300);
   }
+  // Второстепенное сложено в раскрывающиеся части. Когда туда ведёт кнопка, раскрываем сами.
+  function unfold(id){for(let n=$(id);n;n=n.parentElement)if(n.tagName==="DETAILS")n.open=true;}
+  function sideTab(name){
+    $("history").dataset.tab=name;
+    pressed($("whyTab"),name==="why");pressed($("stepsTab"),name!=="why");
+    if(name!=="why")showStep(drawn,"instant");
+  }
+  // Длинная хронология прокручивается внутри, текущий шаг остаётся на виду.
+  function showStep(i,behavior=reduce.matches?"instant":"smooth"){
+    const list=$("sequence"),step=sequences[i];
+    if(step&&list.scrollTo&&list.scrollHeight>list.clientHeight)list.scrollTo({top:step.offsetTop-list.clientHeight/2+40,behavior});
+  }
+  // Причины дела: берём готовые фразы переводов и складываем похожие вместе. Оценки здесь не считаем.
+  function whyOf(c){
+    const groups=new Map(),list=c.rows.map((r,i)=>[txById.get(r.id),i]).filter(([t])=>t);
+    for(const [t,step] of list)t.reasons.forEach((text,place)=>{
+      const key=/^(Сумма в .+ выше обычной|Звено цепочки)/.exec(text)?.[1].slice(0,5)||text.replace(/(\d[\d\s,.:]*\s*(час|минут|секунд|дн|ден)[а-яё]*\s*)+/g,"# ").replace(/ACC\d+/g,"@").replace(/\d[\d\s,.:]*/g,"#");
+      const g=groups.get(key)||{text,step,place,ids:[],same:true};
+      g.same&&=g.text===text;g.ids.push(t.id);groups.set(key,g);
+    });
+    return [...groups.values()].sort((a,b)=>a.place-b.place||b.ids.length-a.ids.length).map(g=>{
+      const n=g.ids.length;
+      return {...g,note:list.length===1?"":n===list.length&&g.same?"во всех переводах":
+        g.ids[0]+(n>1?" и ещё "+many(n-1,"похожий перевод","похожих перевода","похожих переводов"):"")};
+    });
+  }
+  function printWhy(c){
+    const found=whyOf(c),gaps=Object.keys(c.roles).filter(id=>accounts[id]?.gap);
+    put("why",...(gaps.length?[note("Не все данные","Часть строк файла пропущена. Оценка может быть неточной: "+gaps.join(", ")+".")]:[]),
+      ...found.slice(0,3).map((g,i)=>{
+        const b=btn("whyRow",()=>{playback.pause();playback.seek(g.step);},span("whyNum",String(i+1)),
+          span("whyText",g.text,...(g.note?[make("small","",g.note)]:[])));
+        b.title="Показать этот перевод на графе";return b;
+      }),
+      btn("textLink whyAll",()=>modal("Причины по переводам",...c.rows.filter(r=>txById.has(r.id)).map(r=>{
+        const t=txById.get(r.id);
+        return btn("caseRow",()=>inspectTransfer(t),span("roundel",icon("signal")),
+          span("",r.clock+" · "+t.amount+" · риск "+t.score,make("small","",t.reasons.join(" · ")||"Причин нет")),icon("right"));
+      })),"Все причины по переводам"));
+  }

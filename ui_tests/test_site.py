@@ -81,27 +81,33 @@ def test_separate_results(sample):
     assert len(single.snapshot()["operations"]) == 1
 
 
-def open_csv(app):
-    """После загрузки «Открыть CSV» стоит первой: иначе после выбора файла под курсором окажется «Демо-данные»."""
-    labels = [b.label for b in app.button if b.label in ("Открыть CSV", "Демо-данные")]
-    assert labels == ["Открыть CSV", "Демо-данные"]
-    return next(b for b in app.button if b.label == "Открыть CSV")
-
-
-def test_upload_recovery_and_new_session(monkeypatch, sample):
+@pytest.fixture
+def choose(monkeypatch):
+    """Человек выбрал файл. Второй кнопки нет: файл открывается сразу."""
     import io
     import streamlit as st
-    upload = io.BytesIO(b"")
-    upload.name = "upload.csv"
-    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: upload)
+    box = {"file": None, "count": 0}
+
+    def put(data, name="upload.csv"):
+        box["count"] += 1
+        box["file"] = io.BytesIO(data)
+        box["file"].name, box["file"].file_id = name, str(box["count"])
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: box["file"])
+    return put
+
+
+def test_upload_recovery_and_new_session(choose, sample):
     app = AppTest.from_file("app.py", default_timeout=45).run()
     app.button[0].click().run()
     app.session_state.annotations = {"reviews": {"D05": {"status": "Проверено"}}}
-    open_csv(app).click().run()
+    choose(b"")
+    app.run()
     assert not app.exception and app.error
     assert app.session_state.annotations["reviews"] and app.session_state.revision == 1
-    upload.write(sample.original.head(1).to_csv(index=False).encode())
-    open_csv(app).click().run()
+    app.run()
+    assert app.error and app.session_state.revision == 1        # ошибка не пропадает, пока не выбран другой файл
+    choose(sample.original.head(1).to_csv(index=False).encode())
+    app.run()
     assert not app.exception and not app.error
     assert app.session_state.annotations == {} and app.session_state.revision == 2
     page = "".join(h.proto.body for h in app.get("html"))
@@ -110,19 +116,32 @@ def test_upload_recovery_and_new_session(monkeypatch, sample):
     assert app.session_state.selected is None and app.session_state.pdf is None
 
 
-def test_skipped_rows_are_shown(monkeypatch, sample):
+def test_file_opens_at_once_from_the_first_screen(choose, sample):
+    """Выбрали файл, и он открыт. Тот же файл сам второй раз не открывается и не стирает решения."""
+    app = AppTest.from_file("app.py", default_timeout=45).run()
+    assert "dataset" not in app.session_state
+    choose(b"junk")
+    app.run()
+    assert not app.exception and app.error and "dataset" not in app.session_state
+    choose(sample.original.to_csv(index=False).encode(), "my.csv")
+    app.run()
+    assert not app.exception and not app.error
+    assert app.session_state.dataset.name == "my.csv" and app.session_state.revision == 1
+    next(b for b in app.button if b.label == "Демо-данные").click().run()
+    assert app.session_state.dataset.name == "transactions.csv" and app.session_state.revision == 2
+    app.run()
+    assert app.session_state.revision == 2
+
+
+def test_skipped_rows_are_shown(choose, sample):
     """Файл с плохой строкой открывается, а номер строки и причина видны сразу."""
-    import io
-    import streamlit as st
     lines = sample.original.head(30).to_csv(index=False).splitlines()
     lines[7] = lines[7].replace("2026-", "в прошлом году ", 1)
-    upload = io.BytesIO("\n".join(lines).encode("utf-8"))
-    upload.name = "upload.csv"
-    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: upload)
     app = AppTest.from_file("app.py", default_timeout=45).run()
     app.button[0].click().run()
     assert not app.warning
-    open_csv(app).click().run()
+    choose("\n".join(lines).encode("utf-8"))
+    app.run()
     assert not app.exception and not app.error
     assert app.session_state.dataset.summary["transactions"] == 29
     assert app.warning[0].value == "Пропущено строк с ошибками: 1. Остальные посчитаны: 29."

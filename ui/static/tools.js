@@ -40,6 +40,7 @@
     panel=mode;
     if(screen!=="risks")changeScreen("risks");
     else {if($("detail").open)$("detail").close();renderLab();}
+    unfold("bench");
     $("bench").scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
   }
   function renderLab(){
@@ -353,7 +354,7 @@
       const r=rows[playback.drawn];
       commit({view:"case",tryTx:r.id});
       // Ползунки нарисованы под делом, в самой странице Streamlit.
-      try{parent.document.querySelector(".st-key-whatif")?.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});}catch{}
+      try{parent.document.querySelector(".st-key-tryBox")?.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});}catch{}
     }));
     if(tour.available)actions.push(act("Расследование за минуту","Подсказки по шагам","play",()=>tour.start()));
     const more=[];
