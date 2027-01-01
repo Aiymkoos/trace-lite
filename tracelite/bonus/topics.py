@@ -8,7 +8,7 @@ import re
 import pandas as pd
 
 from .. import config as c
-from ..words import capital, clock, count, day, money, transfers
+from ..words import capital, city_name, clock, count, day, money, transfers
 from .answer_check import find_names
 from .facts import (case_title, cases_with, first_and_last, first_operation, first_to_check, in_full, lines_about,
                     main_partners, night_text, operation_line, partners_text, pause_text, some, template_text)
@@ -171,7 +171,8 @@ def places(analysis, account):
 
 def tally(tx, column):
     """«Актобе (2 перевода, например T000581), Шымкент (1 перевод, T000583)»: сначала то, что чаще."""
-    groups = sorted(tx.groupby(column)["transaction_id"], key=lambda group: -len(group[1]))
+    names = tx[column].map(city_name) if column == "city" else tx[column]
+    groups = sorted(tx.groupby(names)["transaction_id"], key=lambda group: -len(group[1]))
     return ", ".join(f"{name} ({transfers(len(ids))}, {'например ' if len(ids) > 1 else ''}{ids.iloc[0]})"
                      for name, ids in groups)
 

@@ -1,3 +1,4 @@
+import dataclasses
 import re
 import warnings
 
@@ -27,6 +28,24 @@ def missing_letters_are_errors():
 @pytest.mark.parametrize("account", ["ACC0162", "ACC0188", "ACC0109", "ACC0089", "ACC0008"])
 def test_account_pdf(main_analysis, account):
     assert pages(account_pdf(main_analysis, account)) >= 1
+
+
+def test_pdf_says_that_the_score_is_not_exact(main_analysis, monkeypatch):
+    """Счёт из пропущенной строки: предупреждение есть и в PDF счёта, и в PDF дела, где он участвует."""
+    gaps = {"ACC0162": "Пропущена строка 749 с переводом этого счёта. Оценка неточная, скорее всего занижена."}
+    written = []
+    text = Sheet.text
+    monkeypatch.setattr(Sheet, "text", lambda self, line, *args, **more: written.append(line) or text(self, line, *args, **more))
+    unsure = dataclasses.replace(main_analysis, gaps=gaps)
+    account_pdf(unsure, "ACC0162")
+    assert gaps["ACC0162"] in written
+    written.clear()
+    case_pdf(unsure, "D05")
+    assert any("ACC0162" in line and "неточн" in line for line in written), written
+    written.clear()
+    account_pdf(main_analysis, "ACC0162")
+    case_pdf(main_analysis, "D05")
+    assert not any("неточн" in line for line in written)
 
 
 def test_every_kind_of_case_has_a_pdf(main_analysis):

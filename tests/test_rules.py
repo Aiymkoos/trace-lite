@@ -384,6 +384,24 @@ def test_unknown_distance_is_never_a_scheme(amount):
     assert "Астана и Кокшетау за 30 минут, расстояние между ними неизвестно" in reasons(result, "G2")
 
 
+@pytest.mark.parametrize("first, second", [
+    ("Астана", "астана"), ("Астана", "г. Астана "), ("Нур-Султан", "Астана"), ("Ақтөбе", "Актобе"), ("АЛМАТЫ", "Алма-Ата"),
+    ("Almaty", "Алматы"), ("Орал", "Уральск"), ("Қарағанды қаласы", "Караганда"), ("Экибастуз", "ЭКИБАСТУЗ"),
+])
+def test_one_city_written_differently_is_one_city(first, second):
+    rows = [row | {"city": second if row["transaction_id"] == "G2" else first} for row in cities()]
+    result = run(rows)
+    assert scores(result)["G2"] == 0 and not any("расстояние" in text for text in reasons(result, "G2"))
+
+
+def test_other_spelling_still_finds_two_cities():
+    usual = run(cities())
+    names = {"Астана": "нұр-сұлтан", "Шымкент": "Чимкент", "Алматы": "алма-ата", "Актобе": "АҚТӨБЕ"}
+    assert {row["city"] for row in cities()} <= set(names)
+    assert scores(run([row | {"city": names[row["city"]]} for row in cities()])) == scores(usual)
+    assert max(scores(usual).values()) >= 70
+
+
 def test_unknown_distance_alone_is_a_low_risk():
     rows = [row | {"city": "Кокшетау"} if row["transaction_id"] == "G2" else row for row in cities()]
     assert scores(run(rows))["G2"] == 15

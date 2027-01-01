@@ -48,7 +48,7 @@ def test_skipped_rows_are_reported():
     df["amount"] = df["amount"].astype(object)
     df.loc[3, "amount"] = "много"
     result = check_quality(as_file(df))
-    assert result.ok and result.skipped == ["Строка 5: сумма не число «много»."]
+    assert result.ok and result.skipped == ["Строка 5 (BG3, ФОН3 → ФОН53): сумма не число «много»."]
 
 
 def test_nothing_to_divide():

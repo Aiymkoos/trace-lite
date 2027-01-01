@@ -14,13 +14,24 @@ from . import config
 from .words import without_invisible
 
 
+SIDES = ["sender_account", "receiver_account"]
+
+
 @dataclass
 class LoadResult:
     ok: bool
     errors: list = field(default_factory=list)
     df: pd.DataFrame = None
     summary: dict = field(default_factory=dict)
-    skipped: list = field(default_factory=list)  # пропущенные строки: «Строка 17: сумма не число «много».»
+    skipped: list = field(default_factory=list)  # «Строка 17 (T16, A1 → A2): сумма не число «много».»
+    gaps: dict = field(default_factory=dict)     # счёт -> чего в его оценке не хватает из-за пропущенных строк
+
+
+@dataclass
+class BadRow:
+    values: dict   # что удалось прочитать: колонка -> текст
+    problems: list
+    copy: bool = False  # точная копия другой строки: без неё ничего не потеряно
 
 
 def load_csv(file):
@@ -35,13 +46,40 @@ def load_table(file, required, id_column, parse, summary):
         return LoadResult(False, errors)
     total = len(rows) + len(bad)
     rows, errors = check_rows(rows, bad, id_column, parse)
-    skipped = [f"Строка {line}: {'; '.join(bad[line])}." for line in sorted(bad)]
+    skipped = [f"Строка {line}{what_was_there(bad[line], id_column)}: {'; '.join(bad[line].problems)}."
+               for line in sorted(bad)]
     if not errors and too_many(len(skipped), total):
         errors = [f"Плохих строк слишком много: {len(skipped)} из {total}. Исправьте файл и загрузите снова."]
     if errors:
         return LoadResult(False, errors + shorten(skipped))
     df = pd.DataFrame(rows, columns=header)
-    return LoadResult(True, [], df, summary(df), skipped)
+    return LoadResult(True, [], df, summary(df), skipped, find_gaps(df, bad))
+
+
+def what_was_there(row, id_column):
+    """« (T000748, ACC0162 → ACC0218)»: по номерам понятно, что именно не посчитано."""
+    sides = " → ".join(row.values[side] for side in SIDES if row.values.get(side))
+    known = [text for text in (row.values.get(id_column), sides) if text]
+    return f" ({', '.join(known)})" if known else ""
+
+
+def find_gaps(df, bad):
+    """Счета, у которых не хватает переводов. Оценку не угадываем, а честно пишем, что она неточная."""
+    if not set(SIDES) <= set(df.columns):
+        return {}
+    accounts = set(df[SIDES[0]]) | set(df[SIDES[1]])
+    lines_of = {}
+    for line in sorted(bad):
+        if not bad[line].copy:
+            for account in sorted(accounts.intersection(map(str, bad[line].values.values()))):
+                lines_of.setdefault(account, []).append(str(line))
+    return {account: gap_text(lines) for account, lines in lines_of.items()}
+
+
+def gap_text(lines):
+    named = ", ".join(lines[:config.MAX_ERROR_EXAMPLES]) + (" и другие" if len(lines) > config.MAX_ERROR_EXAMPLES else "")
+    what = f"Пропущена строка {named}" if len(lines) == 1 else f"Пропущены строки {named}"
+    return f"{what} с переводом этого счёта. Оценка неточная, скорее всего занижена."
 
 
 def too_many(bad, total):
@@ -63,7 +101,7 @@ def summarize(df):
 # ---------- Файл -> строки таблицы ----------
 
 def read_table(file, required):
-    """Возвращает колонки, строки [(номер строки в файле, словарь)], плохие строки {номер: [причины]}
+    """Возвращает колонки, строки [(номер строки в файле, словарь)], плохие строки {номер: BadRow}
     и ошибки, из-за которых файл не прочитать совсем."""
     try:
         text = decode(read_bytes(file))
@@ -103,9 +141,9 @@ def split_rows(text, required):
     first_line = text.lstrip().splitlines()[0]
     separator = max(",;\t", key=first_line.count)  # Excel пишет «;», а из таблицы копируют с табуляцией
     header, rows, bad = None, [], {}
-    for line, cells in read_records(text, separator):
-        if cells is None:
-            bad[line] = ["не закрыта кавычка"]
+    for line, cells, whole in read_records(text, separator):
+        if not whole:
+            bad[line] = BadRow(named_cells(header, cells), ["не закрыта кавычка"])
             continue
         # Невидимый знак внутри номера сделал бы из одного счёта два разных.
         cells = [without_invisible(cell).strip() for cell in cells]
@@ -117,7 +155,7 @@ def split_rows(text, required):
             if errors:
                 return [], [], {}, errors
         elif len(cells) != len(header):
-            bad[line] = [f"значений {len(cells)}, а колонок {len(header)}"]
+            bad[line] = BadRow(named_cells(header, cells), [f"значений {len(cells)}, а колонок {len(header)}"])
         else:
             values = dict(zip(header, cells))
             values.pop("", None)  # лишний разделитель в конце каждой строки
@@ -130,8 +168,13 @@ def split_rows(text, required):
     return [name for name in header if name], rows, bad, []
 
 
+def named_cells(header, cells):
+    """Испорченная строка: до места ошибки ячейки обычно стоят на своих местах."""
+    return dict(zip(header or [], (without_invisible(cell).strip() for cell in cells)))
+
+
 def read_records(text, separator):
-    """По очереди отдаёт (номер строки, ячейки). Вместо ячеек None, если в строке не закрыта кавычка.
+    """По очереди отдаёт (номер строки, ячейки, целая ли строка). Не целая, если в ней не закрыта кавычка.
 
     Из-за такой кавычки csv считает весь файл ниже одной ячейкой, и операции пропали бы молча.
     Поэтому портим только эту строку и читаем дальше со следующей.
@@ -147,11 +190,11 @@ def read_records(text, separator):
                 if columns and swallowed(lines[first + 1:end], separator, columns):
                     raise csv.Error
                 columns = columns or len(cells)
-                yield first + 1, cells
+                yield first + 1, cells, True
                 first = end
             return
         except csv.Error:
-            yield first + 1, None
+            yield first + 1, lines[first].replace('"', "").split(separator), False
             start = first + 1
 
 
@@ -187,11 +230,11 @@ def check_rows(rows, bad, id_column, parse):
         if not key:
             problems.append(f"пустой {id_column}")
         elif key in seen:
-            problems.append(f"{id_column} {key} уже был в строке {seen[key]}")
+            problems.append(f"{id_column} {key} уже был в строке {seen[key][0]}")
         elif not problems:
-            seen[key] = line  # номер занимает только строка, которую взяли
+            seen[key] = line, values  # номер занимает только строка, которую взяли
         if problems:
-            bad[line] = problems
+            bad[line] = BadRow(values, problems, copy=key in seen and seen[key][1] == values)
         else:
             good.append((line, values))
     return drop_time_zone(good, bad)
@@ -217,7 +260,7 @@ def drop_time_zone(rows, bad):
         if time.utcoffset() == main:
             good.append(values | {"timestamp": time.replace(tzinfo=None)})
         else:
-            bad[line] = [f"другой часовой пояс ({zone_name(time)}, а в файле {usual})"]
+            bad[line] = BadRow(values, [f"другой часовой пояс ({zone_name(time)}, а в файле {usual})"])
     return good, []
 
 

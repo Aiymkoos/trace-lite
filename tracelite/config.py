@@ -177,3 +177,11 @@ _DISTANCES = [
     ("Атырау", "Шымкент", 1450), ("Атырау", "Уральск", 460), ("Шымкент", "Уральск", 1640),
 ]
 CITY_KM = {frozenset((a, b)): km for a, b, km in _DISTANCES}
+
+# Те же города по-казахски, латиницей и по старым названиям. Строчными буквами, без пробелов и дефисов.
+_CITY_SPELLINGS = {
+    "Актобе": "актобе ақтөбе актюбинск aktobe aqtobe aqtöbe", "Астана": "астана нурсултан нұрсұлтан astana nursultan",
+    "Алматы": "алматы алмаата almaty almaata", "Караганда": "караганда қарағанды караганды karaganda karagandy qaraghandy",
+    "Атырау": "атырау гурьев atyrau", "Шымкент": "шымкент чимкент shymkent chimkent", "Уральск": "уральск орал uralsk oral",
+}
+CITY_NAMES = {spelling: city for city, spellings in _CITY_SPELLINGS.items() for spelling in spellings.split()}

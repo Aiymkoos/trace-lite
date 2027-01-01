@@ -5,7 +5,7 @@ from datetime import timedelta
 from . import config as c
 from .rules import between, count_senders, episodes, is_night, ratio_text
 from .scoring import role_points, role_reason
-from .words import clock, count, day, minutes, money, of_transfers, plural, times, transfers
+from .words import clock, count, day, minutes_between, money, of_transfers, plural, span, times, transfers
 
 
 def build_cases(book, schemes, scores):
@@ -86,7 +86,7 @@ def case_title(scheme, txs, total):
         limit = money(scheme.facts["limit"])
         return f"{start}: {transfers(len(txs))} чуть ниже {limit}, всего {amount}"
     if scheme.kind == c.NIGHT:
-        spent = minutes(max(1, round((txs[-1].time - txs[0].time).total_seconds() / 60)))
+        spent = span(max(1, minutes_between(txs[0].time, txs[-1].time)))
         return f"{start}: {transfers(len(txs))} разным людям за {spent}, всего {amount}"
     if scheme.kind == c.CITIES:
         return f"{start}: {scheme.facts['where']}, перевод на {amount}"

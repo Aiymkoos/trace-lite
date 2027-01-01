@@ -4,7 +4,7 @@
 
 | Действие | Что вызывает интерфейс | Что выводим |
 |---|---|---|
-| Открыть выписку | `api.load_csv(source)`, затем `api.analyse(loaded.df)` | При ошибке показываем `errors` и сохраняем прежний набор. Итоги берём из `summary`. |
+| Открыть выписку | `api.load_csv(source)`, затем `api.analyse(loaded.df, loaded.gaps)` | При ошибке показываем `errors` и сохраняем прежний набор. Итоги берём из `summary`. |
 | Сравнить переводы | `result.tx` | `transaction_id`, `amount`, `risk_score`, `risk_level`, `reasons`, `case_ids`. Контекст обычных платежей берём из `safe_notes`. |
 | Карточка счёта | `result.accounts` | Сводная роль, группа, причины и обороты. Внутри дела показываем также его собственные `roles` и `reasons`. |
 | Машина времени | `result.connectors` и `result.cases` | Берём только переданные дела. Сортируем их по `started_at`, показываем роль на эту дату. |

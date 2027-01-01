@@ -207,6 +207,16 @@ test("«Операции по риску» показывает операции
   const rows=walk(e.ledger).filter(n=>n.dataset.kind==="operations");
   assert.equal(shown,1);assert.equal(rows.length,10);assert.match(rows[0].textContent,/100/);
 });
+test("Счёт из пропущенной строки помечен в таблице и в карточке",()=>{
+  const gap="Пропущена строка 749 с переводом этого счёта. Оценка неточная, скорее всего занижена.";
+  const {e,tab}=session({custom:d=>{Object.values(d.accounts).forEach(a=>{a.gap="";});d.accounts.ACC0162.gap=gap;}});
+  tab(1);e.accounts.click();e.query.value="ACC0162";e.query.oninput();
+  const rows=walk(e.ledger).filter(n=>n.dataset.kind==="accounts");
+  const mine=rows.filter(n=>n.textContent.includes(gap));
+  assert.equal(mine.length,1);assert.match(mine[0].textContent,/ACC0162/);
+  find(mine[0],"ACC0162").click();
+  assert.match(e.detailBody.textContent,/Не все данные/);assert.ok(e.detailBody.textContent.includes(gap));
+});
 test("Прошлый раздел от Streamlit не закрывает подсказки и не уводит с дела",()=>{
   const {e,render}=session({embedded:true});
   render("risks");e.tourRisks.click();
@@ -223,7 +233,7 @@ test("Расследование за минуту: пять шагов, мож�
   const seen=[];
   for(let i=0;i<5;i++){seen.push(e.tour.textContent);find(e.tour,i<4?"Дальше":"Готово").click();}
   assert.equal(e.tour.hidden,true);
-  for(const [i,word] of ["Что случилось","1 ч 20 мин","27 минут","ACC0148","Решает человек"].entries())
+  for(const [i,word] of ["Что случилось","1 ч 21 мин","27 минут","ACC0148","Решает человек"].entries())
     assert.ok(seen[i].startsWith((i+1)+" / 5")&&seen[i].includes(word),seen[i]);
   e.tourData.click();find(e.tour,"Пропустить").click();assert.equal(e.tour.hidden,true);
 });

@@ -10,6 +10,7 @@ import json
 import pandas as pd
 from tracelite import api
 from tracelite.config import GRAPH_MAX_NODES, HIGH_FROM
+from tracelite.words import minutes_between
 from ui import config
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -30,9 +31,10 @@ def duration(start, end):
     secs = int((end - start).total_seconds())
     if not secs:
         return "Одна операция"
-    if secs < 60:
+    total = minutes_between(start, end)   # как в причинах: по часам, которые видны на экране
+    if not total:
         return f"{secs} с"
-    days, hours, mins = secs // 86400, secs // 3600 % 24, secs // 60 % 60
+    days, hours, mins = total // 1440, total // 60 % 24, total % 60
     # Две самые крупные части: «1 д 6 ч», «1 ч 20 мин», «47 мин». Минуты в деле на сутки уже не важны.
     parts = [(days, "д"), (hours, "ч")] if days else [(hours, "ч"), (mins, "мин")]
     return " ".join(f"{number} {unit}" for number, unit in parts if number)
@@ -118,7 +120,8 @@ class Dataset:
                     cases.append(scene(result, case, lookup, wallet))
         accounts = {a.account: dict(role=a.role, score=a.score, level=a.level, reasons=a.reasons,
                     group=int(a.group_id) if config.GROUPS and pd.notna(a.group_id) else None,
-                    incoming=money(a.sum_in), outgoing=money(a.sum_out), nIn=a.n_in, nOut=a.n_out)
+                    incoming=money(a.sum_in), outgoing=money(a.sum_out), nIn=a.n_in, nOut=a.n_out,
+                    gap=result.gaps.get(a.account, ""))
                     for a in result.accounts.itertuples()}
         normal = [dict(id=t["tx_ids"][0], ids=t["tx_ids"], title=t["title"], explanation=t["text"])
                   for t in result.safe_notes if t["tx_ids"]] if config.NORMAL else []
@@ -168,7 +171,7 @@ def load(source, name="transactions.csv"):
     data = api.load_csv(source)
     if not data.ok:
         raise ValueError("\n".join(data.errors))
-    return Dataset(api.analyse(data.df), data.summary, data.df, name, data.skipped)
+    return Dataset(api.analyse(data.df, data.gaps), data.summary, data.df, name, data.skipped)
 
 
 def wallets(dataset, source):

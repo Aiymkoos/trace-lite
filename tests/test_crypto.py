@@ -83,10 +83,10 @@ def test_dossier_with_everything(main_analysis, links):
 
 
 @pytest.mark.parametrize("change, phrase", [
-    ({"amount_kzt": "много"}, "Строка 2: сумма не число «много»"),
-    ({"amount_kzt": -1}, "Строка 2: сумма отрицательная"),
-    ({"timestamp": "вчера"}, "Строка 2: не понятна дата"),
-    ({"wallet": ""}, "Строка 2: пустой кошелёк"),
+    ({"amount_kzt": "много"}, "Строка 2 (W1): сумма не число «много»"),
+    ({"amount_kzt": -1}, "Строка 2 (W1): сумма отрицательная"),
+    ({"timestamp": "вчера"}, "Строка 2 (W1): не понятна дата"),
+    ({"wallet": ""}, "Строка 2 (W1): пустой кошелёк"),
 ])
 def test_bad_values(change, phrase):
     row = {"crypto_tx_id": "W1", "timestamp": "2026-11-10 12:00:00", "wallet": "WLT1", "amount_kzt": 5} | change
@@ -98,7 +98,7 @@ def test_bad_wallet_row_is_skipped():
     rows = [{"crypto_tx_id": f"W{i}", "timestamp": "2026-11-10 12:00:00", "wallet": "WLT1", "amount_kzt": 5}
             for i in range(3)]
     result = load_crypto(as_file(pd.DataFrame([*rows, rows[0] | {"crypto_tx_id": "W9", "wallet": ""}])))
-    assert result.ok and len(result.df) == 3 and result.skipped == ["Строка 5: пустой кошелёк."]
+    assert result.ok and len(result.df) == 3 and result.skipped == ["Строка 5 (W9): пустой кошелёк."]
 
 
 def test_wrong_file():

@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from . import config as c
-from .words import (clock, count, minutes, minutes_between, money, of_accounts, of_transfers, passed_on_text, span,
+from .words import (city_name, clock, count, minutes_between, money, of_accounts, of_transfers, passed_on_text, span,
                     times, transfers)
 
 
@@ -104,6 +104,7 @@ def to_transactions(df):
     columns = [df[name].tolist() for name in (
         "transaction_id", "timestamp", "sender_account", "receiver_account",
         "amount", "city", "sender_account_age_days")]
+    columns[5] = [city_name(city) if city else city for city in columns[5]]   # «астана» и «Астана» это один город
     return [Tx(row, *values) for row, values in enumerate(zip(*columns))]
 
 
@@ -431,7 +432,7 @@ def find_two_cities(book):
             if t.row in checked:
                 continue  # уехал и вернулся: это одна и та же операция, второй раз не считаем
             checked.add(t.row)
-            text = f"{before.city} и {now.city} за {minutes(round(spent_min))}"
+            text = f"{before.city} и {now.city} за {span(max(1, minutes_between(before.time, now.time)))}"
             if km is None:  # не знаем расстояния, значит, не знаем и скорости: это повод проверить, а не схема
                 weak.append(Weak(t.row, "unknown_cities", f"{text}, расстояние между ними неизвестно"))
             elif book.ratio[t.row] >= c.CITY_MIN_RATIO:

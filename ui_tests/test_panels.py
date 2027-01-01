@@ -1,5 +1,6 @@
 """Граф соседей: цвет по риску и читаемые подписи. Длительность дела словами."""
 import os
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -102,7 +103,16 @@ def test_duration_in_words(seconds, text):
 
 def test_durations_of_long_cases_on_the_screen(result):
     shown = {c["id"]: backend.duration(c["started_at"], c["finished_at"]) for c in result.cases}
-    assert shown["D07"] == "1 д 6 ч" and shown["D08"] == "1 д 6 ч" and shown["D05"] == "1 ч 20 мин"
+    assert shown["D07"] == "1 д 6 ч" and shown["D08"] == "1 д 6 ч" and shown["D05"] == "1 ч 21 мин"
+
+
+def test_time_in_the_header_is_the_same_as_in_the_reason(result):
+    """Раньше в шапке D05 было 1 ч 20 мин, а в причине 81 минута: одно считали с секундами, другое без."""
+    for case in result.cases:
+        if case["kind"] == "Цепочка":
+            total = backend.duration(case["started_at"], case["finished_at"]).replace("ч", "час").replace("мин", "минут")
+            last = result.tx.set_index("transaction_id").loc[case["steps"][-1]["tx_id"], "reasons"][0]
+            assert re.findall(r"\d+", total) == re.findall(r"\d+", last.split("за ")[1]), (total, last)
 
 
 def open_case():

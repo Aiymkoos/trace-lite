@@ -1,5 +1,8 @@
 """Как писать числа, суммы и даты словами, чтобы окончания были правильными."""
+import re
 import unicodedata
+
+from .config import CITY_NAMES
 
 MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля",
           "августа", "сентября", "октября", "ноября", "декабря"]
@@ -58,17 +61,21 @@ def minutes(n):
 
 
 def minutes_between(before, now):
-    """Сколько минут прошло. Считаем по часам и минутам, которые видны на экране, без секунд."""
-    return int((now.floor("min") - before.floor("min")).total_seconds() // 60)
+    """Сколько минут прошло. Считаем по часам и минутам, которые видны на экране, без секунд.
+
+    Все длительности в программе берём отсюда: иначе в шапке дела одно число, а в причине другое.
+    """
+    before, now = (time.replace(second=0, microsecond=0) for time in (before, now))
+    return int((now - before).total_seconds() // 60)
 
 
 def span(n):
-    """Сколько прошло: «27 минут», «3 часа 5 минут», «2 дня»."""
+    """Сколько прошло: «27 минут», «1 час 21 минуту», «3 часа», «2 дня»."""
     hours, rest = divmod(n, 60)
-    if hours < 2:
+    if not hours:
         return minutes(n)
     if hours < 48:
-        return f"{count(hours, 'час', 'часа', 'часов')} {minutes(rest)}"
+        return count(hours, "час", "часа", "часов") + (f" {minutes(rest)}" if rest else "")
     return count(hours // 24, "день", "дня", "дней")
 
 
@@ -76,6 +83,13 @@ def passed_on_text(spent, share):
     """Что стало с полученными деньгами: «за 27 минут дальше ушло 96% денег»."""
     when = f"за {span(spent)}" if spent else "в ту же минуту"
     return f"{when} дальше ушло {round(100 * share)}% денег"
+
+
+def city_name(text):
+    """Одно название на город: «астана», «г. Астана» и «Нур-Султан» это «Астана», а «Ақтөбе» это «Актобе»."""
+    name = re.sub(r"^(?:г\.|город\s|қ\.)\s*|\s+(?:қаласы|қ\.|г\.)$", "", " ".join(str(text).split()), flags=re.IGNORECASE)
+    key = re.sub(r"[\s-]", "", name.lower().replace("ё", "е"))
+    return CITY_NAMES.get(key) or re.sub(r"(?<=-)(На|Над|И)(?=-)", lambda found: found[0].lower(), name.title())
 
 
 def day(time):

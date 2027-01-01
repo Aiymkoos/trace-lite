@@ -17,6 +17,8 @@ def main(source=HERE / "data" / "transactions.csv", target=HERE / "results.csv")
         sys.exit("Файл не подошёл:\n" + "\n".join(loaded.errors))
     if loaded.skipped:
         print("Пропущены строки с ошибками:", *loaded.skipped, sep="\n")
+        if loaded.gaps:
+            print("Оценка этих счетов неточная, скорее всего занижена:", ", ".join(sorted(loaded.gaps)))
     tx = analyse(loaded.df).tx
     tx[["transaction_id", "risk_score"]].to_csv(target, index=False, encoding="utf-8", lineterminator="\n")
     high = (tx["risk_score"] >= HIGH_FROM).sum()

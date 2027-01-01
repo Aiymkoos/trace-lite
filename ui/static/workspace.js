@@ -567,6 +567,7 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const meta=div("detailMeta",level(a),span("",inside||a.role));
     if(a.group)meta.append(span("","Группа "+a.group));
     const blocks=[meta,make("p","",a.reasons.join(" · "))];
+    if(a.gap)blocks.splice(1,0,note("Не все данные",a.gap));
     if(inside && current.reasons[id])blocks.push(note(current.id+" · "+inside,current.reasons[id]));
     accountTools(id,blocks);
     if(current)blocks.push(btn("btn",()=>{
@@ -779,12 +780,13 @@ window.startRehearsal = function startRehearsal(demo,boot={},send=()=>{}) {
     const link=id=>btn("textLink",()=>inspect(id),id);
     if(accountMode){
       for(const [id,a] of Object.entries(accounts).sort((a,b)=>b[1].score-a[1].score)){
-        if(!match(a,[id,a.role,a.group]))continue;
-        records.push([id,a.role,...(groupSet.length?[a.group||"Без группы"]:[]),a.score+" · "+a.level,a.reasons.join(" · ")]);
+        if(!match(a,[id,a.role,a.group,a.gap]))continue;
+        const why=[a.gap,...a.reasons].filter(Boolean).join(" · ");   // сначала предупреждение о неточной оценке
+        records.push([id,a.role,...(groupSet.length?[a.group||"Без группы"]:[]),a.score+" · "+a.level,why]);
         if(count<page*per||count>=(page+1)*per){count++;continue;}
         const group=span("pill",a.group||"Без группы");
         if(a.group)group.style.color="var(--"+["accent","sky","violet","gold"][groupSet.indexOf(a.group)%4]+")";
-        add([link(id),a.role,...(groupSet.length?[group]:[]),level(a),a.reasons.join(" · ")]);
+        add([link(id),a.role,...(groupSet.length?[group]:[]),level(a),why]);
       }
     }else{
       for(const t of screen==="risks"?byRisk:operations){

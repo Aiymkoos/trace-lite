@@ -161,7 +161,7 @@ def neighbours(result, account, depth):
                       for e in sorted(network["edges"], key=lambda e: -e["max_score"])], hide_index=True)
 
 
-def skipped_rows(skipped, taken=None):
+def skipped_rows(skipped, taken=None, gaps=()):
     """Какие строки файла не взяли и почему. Молчать нельзя: без строки цепочка могла порваться."""
     if not skipped:
         return
@@ -169,6 +169,10 @@ def skipped_rows(skipped, taken=None):
     st.warning(f"Пропущено строк с ошибками: {len(skipped)}.{rest}", icon=":material/warning:")
     with st.container(height=260 if len(skipped) > 8 else "content", border=False):
         st.text("\n".join(skipped))
+    if gaps:
+        named = ", ".join(sorted(gaps)[:12]) + (f" и ещё {len(gaps) - 12}" if len(gaps) > 12 else "")
+        st.markdown(f"**Оценка этих счетов неточная, скорее всего занижена:** {named}. "
+                    "Цепочка с ними могла порваться.")
     st.caption("Исправьте эти строки в файле и загрузите его снова, чтобы они тоже попали в расчёт.")
 
 
@@ -398,6 +402,8 @@ def case_tools():
         # Начальное значение задаём, только если счёт ещё не выбран на графе.
         start = {} if key in state else {"index": riskiest}
         account = st.selectbox("Счёт для подробного разбора", accounts, key=key, **start)
+        if account in result.gaps:
+            st.warning(result.gaps[account], icon=":material/warning:")
         answer = assistant(result, account) if config.ASSISTANT else None
     with right:
         if config.REPORT:

@@ -21,6 +21,8 @@ def account_pdf(analysis, account):
     sheet = Sheet(footer=HINT)
     sheet.text(f"Отчёт по счёту {account}", size=18, bold=True)
     write_score(sheet, row["score"], row["level"], f"роль: {row['role']}")
+    if account in analysis.gaps:
+        sheet.text(analysis.gaps[account], bold=True)
     sheet.heading("Почему такая оценка")
     sheet.bullets(row["reasons"])
     sheet.heading("Движение денег")
@@ -93,6 +95,9 @@ def case_pdf(analysis, case_id, wallets=(), explanation=None):
     sheet.bullets(main_reasons(tx))
     sheet.heading("Кто есть кто")
     write_roles(sheet, analysis, case)
+    unsure = [account for account in case["accounts"] if account in analysis.gaps]
+    if unsure:
+        sheet.text(f"Оценка неточная, часть строк файла пропущена: {', '.join(unsure)}.", bold=True)
     sheet.heading("Что происходило по шагам")
     write_transactions(sheet, tx)
     links = [link for link in wallets if link["case_id"] == case_id]

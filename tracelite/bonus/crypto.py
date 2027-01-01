@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from .. import config as c
 from ..loader import amount_problems, load_table, parse_field, parse_number, parse_time
-from ..words import minutes, money
+from ..words import minutes, minutes_between, money
 
 
 # ---------- Загрузка ----------
@@ -78,7 +78,7 @@ def make_link(end, t):
     return {
         "case_id": end["case_id"], "account": end["account"], "amount": end["amount"],
         "wallet": t.wallet, "crypto_tx_id": t.crypto_tx_id, "crypto_amount": t.amount_kzt, "time": t.timestamp,
-        "minutes": round((t.timestamp - end["time"]).total_seconds() / 60),
+        "minutes": minutes_between(end["time"], t.timestamp),
         "share": round(t.amount_kzt / end["amount"], 3), "ambiguous": False,
     }
 

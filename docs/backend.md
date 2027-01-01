@@ -18,7 +18,7 @@ loaded = load_csv("data/transactions.csv")   # путь, байты или фа�
 if not loaded.ok:
     print(loaded.errors)                     # в Streamlit: st.error("\n\n".join(loaded.errors))
 
-result = analyse(loaded.df)
+result = analyse(loaded.df, loaded.gaps)
 print(len(result.cases))                     # 27
 print(result.cases[0]["title"])
 ```
@@ -32,7 +32,8 @@ print(result.cases[0]["title"])
 |---|---|
 | `ok` | `True`, если файл подошёл |
 | `errors` | почему файл не подошёл, готовыми фразами. Примеров плохих строк не больше 10 и строка с общим числом |
-| `skipped` | пропущенные строки: «Строка 5: сумма не число «abc».» Покажите их человеку, даже если `ok` равно `True` |
+| `skipped` | пропущенные строки: «Строка 5 (T4, ACC0001 → ACC0002): сумма не число «abc».» Покажите их человеку, даже если `ok` равно `True` |
+| `gaps` | счета из пропущенных строк: `{"ACC0001": "Пропущена строка 5 с переводом этого счёта. Оценка неточная…"}` |
 | `df` | таблица операций или `None` |
 | `summary` | `transactions`, `accounts`, `total`, `start`, `end` |
 
@@ -41,7 +42,10 @@ print(result.cases[0]["title"])
 Время с поясом (`+05:00`, `Z`) берётся как написано. Строки в другом поясе пропускаются, а если их больше 20%, это ошибка:
 непонятно, какой пояс верный.
 
-## `analyse(df)` → `Analysis`
+## `analyse(df, gaps=None)` → `Analysis`
+
+`gaps` на оценки не влияет. Оно попадает в `result.gaps`: показывайте этот текст рядом с оценкой счёта, в PDF он уже есть.
+Без пропущенной строки цепочка рвётся, и у опасного счёта может остаться 0.
 
 ### `result.tx`: операции, порядок как в файле
 

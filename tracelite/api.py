@@ -1,6 +1,6 @@
 """Единственная точка входа для экрана (app.py). Всё нужное импортируйте отсюда."""
 from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import pandas as pd
 
@@ -33,14 +33,18 @@ class Analysis:
     connectors: list        # «Связной»: счета, которые есть в двух и более делах
     safe_notes: list        # «Почему это не мошенничество»
     shops: list             # счета, похожие на магазин
+    gaps: dict = field(default_factory=dict)  # счёт -> почему его оценка неточная: строку с его переводом пропустили
 
     def case(self, case_id):
         """Дело по номеру или None, если такого номера нет."""
         return next((case for case in self.cases if case["id"] == case_id), None)
 
 
-def analyse(df):
-    """Полный расчёт. Входную таблицу не меняет, между вызовами ничего не запоминает."""
+def analyse(df, gaps=None):
+    """Полный расчёт. Входную таблицу не меняет, между вызовами ничего не запоминает.
+
+    gaps: LoadResult.gaps, счета с пропущенными строками. На оценки не влияет, только показывается рядом с ними.
+    """
     book = rules.Book(df)
     schemes, weak = rules.find_all(book)
     scores, reasons = scoring.score_transactions(book, schemes, weak)
@@ -58,6 +62,7 @@ def analyse(df):
         connectors=case_tools.find_connectors(cases, account_scores),
         safe_notes=case_tools.find_safe_notes(book, weak, scores),
         shops=sorted(book.shops),
+        gaps=gaps or {},
     )
 
 
