@@ -3,7 +3,7 @@ import csv
 import io
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from itertools import islice
@@ -12,7 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config
-from .gaps import Transfer, find_gaps
+from .gaps import Transfer, find_gaps, numbers
 from .words import without_invisible
 
 
@@ -27,6 +27,7 @@ class LoadResult:
     summary: dict = field(default_factory=dict)
     skipped: list = field(default_factory=list)  # «Строка 17 (T16, A1 → A2): сумма не число «много».»
     gaps: dict = field(default_factory=dict)     # счёт -> почему из-за пропущенных строк его оценка может быть неточной
+    warning: str = ""                            # у пропущенной строки не указан счёт: неточной может быть любая оценка
 
 
 @dataclass
@@ -34,6 +35,7 @@ class BadRow:
     values: dict   # что удалось прочитать: колонка -> текст
     problems: list
     copy: bool = False  # точная копия другой строки: без неё ничего не потеряно
+    moved: bool = False  # не хватает запятой или кавычки, и ячейки могли сдвинуться
 
 
 def load_csv(file):
@@ -49,46 +51,68 @@ def load_table(file, required, id_column, parse, summary):
     total = len(rows) + len(bad)
     rows, errors = check_rows(rows, bad, id_column, parse)
     accounts = {row[side] for row in rows for side in SIDES if side in row}
-    skipped = [f"Строка {line}{what_was_there(bad[line].values, id_column, accounts)}: {'; '.join(bad[line].problems)}."
+    skipped = [f"Строка {line}{what_was_there(bad[line], id_column, accounts)}: {'; '.join(bad[line].problems)}."
                for line in sorted(bad)]
     if not errors and too_many(len(skipped), total):
         errors = [f"Плохих строк слишком много: {len(skipped)} из {total}. Исправьте файл и загрузите снова."]
     if errors:
         return LoadResult(False, errors + shorten(skipped))
     df = pd.DataFrame(rows, columns=header)
-    return LoadResult(True, [], df, summary(df), skipped, gaps_after(df, bad, accounts))
+    lost = {line: row for line, row in sorted(bad.items()) if not row.copy} if set(SIDES) <= set(header) else {}
+    return LoadResult(True, [], df, summary(df), skipped, gaps_after(df, lost, accounts), no_account(lost, accounts))
 
 
-def what_was_there(values, id_column, accounts):
+def what_was_there(row, id_column, accounts):
     """« (T000748, ACC0162 → ACC0218)»: по номерам понятно, что именно не посчитано."""
-    sides = " → ".join(side for side in find_sides(values, accounts) if side)
-    known = [text for text in (values.get(id_column), sides) if text]
+    sides = " → ".join(side for side in find_sides(row, accounts) if side)
+    known = [text for text in (row.values.get(id_column), sides) if text]
     return f" ({', '.join(known)})" if known else ""
 
 
-def find_sides(values, accounts):
-    """Отправитель и получатель испорченной строки. Без одной запятой ячейки сдвинуты, поэтому смотрим не только
-    в свои колонки, а ищем рядом два номера одного вида: «ACC0162» и «ACC0218»."""
-    cells = [value for value in values.values() if isinstance(value, str) and value]
+def find_sides(row, accounts):
+    """Отправитель и получатель испорченной строки, пусто вместо того, что не узнать. Без одной запятой ячейки сдвинуты,
+    поэтому ищем рядом два номера одного вида: «ACC0162» и «ACC0218». В своих колонках верим только знакомым счетам."""
+    own = tuple(row.values.get(side) or "" for side in SIDES)
+    if not row.moved:
+        return own
+    cells = [value for value in row.values.values() if value]
     for left, right in zip(cells, cells[1:]):
         if (left in accounts or right in accounts) and re.sub(r"\d", "0", left) == re.sub(r"\d", "0", right):
             return left, right
-    return tuple(values.get(side) for side in SIDES)
+    return tuple(side if side in accounts else "" for side in own)
 
 
-def gaps_after(df, bad, accounts):
+def gaps_after(df, lost, accounts):
     """Счета, которых коснулись пропущенные строки. Оценку не угадываем, а честно пишем, что она может быть неточной."""
-    if not set(SIDES) <= set(df.columns):
+    if not lost:
         return {}
-    lost = [lost_transfer(line, row.values, accounts) for line, row in sorted(bad.items()) if not row.copy]
     times = df["timestamp"].to_numpy("datetime64[us]").tolist()   # обычные даты сравниваются быстрее, чем pandas
     taken = [Transfer(*row) for row in zip(df[SIDES[0]], df[SIDES[1]], times, df["amount"])]
-    return find_gaps(taken, lost)
+    return find_gaps(taken, [lost_transfer(line, row, accounts) for line, row in lost.items()])
 
 
-def lost_transfer(line, values, accounts):
-    """Что известно о пропущенном переводе. Чего не прочитать, остаётся пустым."""
-    sender, receiver = find_sides(values, accounts)
+def no_account(lost, accounts):
+    """«В строке 387 не указан отправитель…»: кого пометить, неизвестно, поэтому предупреждаем обо всех счетах сразу."""
+    lines = defaultdict(list)   # каких сторон нет -> номера строк
+    for line, row in lost.items():
+        missing = tuple(not side for side in find_sides(row, accounts))
+        if any(missing):
+            lines[missing].append(line)
+    if not lines:
+        return ""
+    words = {(True, False): "не указан отправитель", (False, True): "не указан получатель",
+             (True, True): "не понятны отправитель и получатель"}
+    listed = ", ".join(f"{'в строке' if len(found) == 1 else 'в строках'} {numbers(found)} {words[missing]}"
+                       for missing, found in lines.items())
+    whose = "Чей это перевод" if sum(map(len, lines.values())) == 1 else "Чьи это переводы"
+    return f"{listed[0].upper()}{listed[1:]}. {whose}, неизвестно, поэтому неточной может быть оценка любого счёта."
+
+
+def lost_transfer(line, row, accounts):
+    """Что известно о пропущенном переводе. Время и сумма, которых не прочитать, остаются пустыми."""
+    values = row.values
+    # Неизвестный счёт у каждой строки свой: два пустых места не значат, что это один и тот же человек.
+    sender, receiver = (side or f"строка {line}, {name}" for side, name in zip(find_sides(row, accounts), SIDES))
     time, amount = values.get("timestamp"), values.get("amount")
     time = parse_time(time) if isinstance(time, str) else time
     amount = parse_number(amount, False) if isinstance(amount, str) else amount
@@ -157,7 +181,7 @@ def split_rows(text, required):
     header, rows, bad = None, [], {}
     for line, cells, whole in read_records(text, separator):
         if not whole:
-            bad[line] = BadRow(named_cells(header, cells), ["не закрыта кавычка"])
+            bad[line] = BadRow(named_cells(header, cells), ["не закрыта кавычка"], moved=True)
             continue
         # Невидимый знак внутри номера сделал бы из одного счёта два разных.
         cells = [without_invisible(cell).strip() for cell in cells]
@@ -169,7 +193,8 @@ def split_rows(text, required):
             if errors:
                 return [], [], {}, errors
         elif len(cells) != len(header):
-            bad[line] = BadRow(named_cells(header, cells), [f"значений {len(cells)}, а колонок {len(header)}"])
+            bad[line] = BadRow(named_cells(header, cells), [f"значений {len(cells)}, а колонок {len(header)}"],
+                               moved=True)
         else:
             values = dict(zip(header, cells))
             values.pop("", None)  # лишний разделитель в конце каждой строки

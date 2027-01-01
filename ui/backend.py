@@ -171,7 +171,7 @@ def load(source, name="transactions.csv"):
     data = api.load_csv(source)
     if not data.ok:
         raise ValueError("\n".join(data.errors))
-    return Dataset(api.analyse(data.df, data.gaps), data.summary, data.df, name, data.skipped)
+    return Dataset(api.analyse(data.df, data.gaps, data.warning), data.summary, data.df, name, data.skipped)
 
 
 def wallets(dataset, source):

@@ -161,7 +161,7 @@ def neighbours(result, account, depth):
                       for e in sorted(network["edges"], key=lambda e: -e["max_score"])], hide_index=True)
 
 
-def skipped_rows(skipped, taken=None, gaps=()):
+def skipped_rows(skipped, taken=None, gaps=(), warning=""):
     """Какие строки файла не взяли и почему. Молчать нельзя: без строки цепочка могла порваться."""
     if not skipped:
         return
@@ -172,6 +172,8 @@ def skipped_rows(skipped, taken=None, gaps=()):
     if gaps:
         named = ", ".join(sorted(gaps)[:12]) + (f" и ещё {len(gaps) - 12}" if len(gaps) > 12 else "")
         st.markdown(f"**Оценка этих счетов может быть неточной:** {named}. Через них шли деньги рядом с пропущенным.")
+    if warning:
+        st.markdown(f"**{warning}**")
     st.caption("Без пропущенных строк цепочки рядом с ними могли порваться. Исправьте строки в файле и загрузите его снова.")
 
 

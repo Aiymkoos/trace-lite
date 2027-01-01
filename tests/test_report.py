@@ -36,12 +36,13 @@ def test_pdf_says_that_the_score_is_not_exact(main_analysis, monkeypatch):
     written = []
     text = Sheet.text
     monkeypatch.setattr(Sheet, "text", lambda self, line, *args, **more: written.append(line) or text(self, line, *args, **more))
-    unsure = dataclasses.replace(main_analysis, gaps=gaps)
+    warning = "В строке 387 не указан отправитель. Чей это перевод, неизвестно, поэтому неточной может быть оценка любого счёта."
+    unsure = dataclasses.replace(main_analysis, gaps=gaps, warning=warning)
     account_pdf(unsure, "ACC0162")
-    assert gaps["ACC0162"] in written
+    assert gaps["ACC0162"] in written and warning in written
     written.clear()
     case_pdf(unsure, "D05")
-    assert any("ACC0162" in line and "неточн" in line for line in written), written
+    assert any("ACC0162" in line and "неточн" in line for line in written) and warning in written, written
     written.clear()
     account_pdf(main_analysis, "ACC0162")
     case_pdf(main_analysis, "D05")

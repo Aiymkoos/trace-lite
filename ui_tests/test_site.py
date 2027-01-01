@@ -155,6 +155,19 @@ def test_skipped_rows_are_shown(choose, sample):
     assert {a for a in accounts if accounts[a]["gap"]} == set(gaps)   # пометка есть и на карточке счёта
 
 
+def test_row_without_an_account_is_a_warning_about_everyone(choose, sample):
+    """В строке нет отправителя: чью оценку считать неточной, неизвестно, и об этом сказано под выпиской."""
+    lines = sample.original.head(30).to_csv(index=False).splitlines()
+    cells = lines[7].split(",")
+    lines[7] = ",".join([*cells[:2], "", *cells[3:]])
+    app = AppTest.from_file("app.py", default_timeout=45).run()
+    choose("\n".join(lines).encode("utf-8"))
+    app.run()
+    assert not app.exception and not app.error
+    text = "В строке 8 не указан отправитель. Чей это перевод, неизвестно, поэтому неточной может быть оценка любого счёта."
+    assert f"**{text}**" in [m.value for m in app.markdown] and app.session_state.dataset.result.warning == text
+
+
 def test_template_is_labelled(monkeypatch):
     monkeypatch.setenv("TRACE_AI_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("TRACE_AI_TIMEOUT", "0.2")

@@ -34,16 +34,18 @@ class Analysis:
     safe_notes: list        # «Почему это не мошенничество»
     shops: list             # счета, похожие на магазин
     gaps: dict = field(default_factory=dict)  # счёт -> почему его оценка может быть неточной
+    warning: str = ""       # предупреждение обо всём файле: в пропущенной строке не указан счёт
 
     def case(self, case_id):
         """Дело по номеру или None, если такого номера нет."""
         return next((case for case in self.cases if case["id"] == case_id), None)
 
 
-def analyse(df, gaps=None):
+def analyse(df, gaps=None, warning=""):
     """Полный расчёт. Входную таблицу не меняет, между вызовами ничего не запоминает.
 
-    gaps: LoadResult.gaps, счета с пропущенными строками. На оценки не влияет, только показывается рядом с ними.
+    gaps и warning: то же из LoadResult, что стало неточным без пропущенных строк. На оценки не влияют,
+    только показываются рядом с ними.
     """
     book = rules.Book(df)
     schemes, weak = rules.find_all(book)
@@ -63,6 +65,7 @@ def analyse(df, gaps=None):
         safe_notes=case_tools.find_safe_notes(book, weak, scores),
         shops=sorted(book.shops),
         gaps=gaps or {},
+        warning=warning,
     )
 
 

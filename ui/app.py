@@ -84,7 +84,7 @@ def upload():
     if not initial:
         next_step()
         dataset = st.session_state.dataset
-        panels.skipped_rows(dataset.skipped, len(dataset.original), dataset.result.gaps)
+        panels.skipped_rows(dataset.skipped, len(dataset.original), dataset.result.gaps, dataset.result.warning)
         with st.expander("Открыть другую выписку", expanded=bool(st.session_state.get("refused"))):
             source = choose_file()
             demo = st.button("Демо-данные")

@@ -48,9 +48,13 @@ def find_gaps(transfers, lost):
 
 
 def gap_text(lines, where):
-    lines = sorted(lines)
-    named = ", ".join(map(str, lines[:c.MAX_ERROR_EXAMPLES])) + (" и другие" if len(lines) > c.MAX_ERROR_EXAMPLES else "")
-    return f"{'Пропущена строка' if len(lines) == 1 else 'Пропущены строки'} {named} {where}. Оценка может быть неточной."
+    what = "Пропущена строка" if len(lines) == 1 else "Пропущены строки"
+    return f"{what} {numbers(sorted(lines))} {where}. Оценка может быть неточной."
+
+
+def numbers(lines):
+    """«5, 9 и другие»: длинный список номеров не поможет, они все есть под выпиской."""
+    return ", ".join(map(str, lines[:c.MAX_ERROR_EXAMPLES])) + (" и другие" if len(lines) > c.MAX_ERROR_EXAMPLES else "")
 
 
 class Routes:
