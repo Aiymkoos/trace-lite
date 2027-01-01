@@ -22,6 +22,10 @@ def reasons(result, id):
     return result.tx.set_index("transaction_id").loc[id, "reasons"]
 
 
+def account(result, name):
+    return result.accounts.set_index("account").loc[name]
+
+
 # ---------- Цепочка ----------
 
 def chain(amount=200_000, share=0.95, gap_min=30, length=3):
@@ -51,6 +55,32 @@ def test_chain_just_over_the_line(change):
     assert "Цепочка" not in kinds(run(chain(**change)))
 
 
+def test_chain_says_how_fast_and_how_much_went_on():
+    result = run(chain(gap_min=27))
+    assert reasons(result, "C0")[0] == "Звено цепочки из 3 переводов: за 27 минут дальше ушло 95% денег"
+    assert reasons(result, "C2")[0] == (
+        "Звено цепочки из 3 переводов: деньги дошли сюда за 54 минуты от первого перевода")
+    assert account(result, "A1")["reasons"] == [
+        "Посредник в цепочке из 3 переводов: получил 200 000 ₸, отправил 190 000 ₸, за 27 минут дальше ушло 95% денег"]
+
+
+def test_speed_in_the_real_file_is_the_same_as_in_the_steps(main_analysis):
+    """Время и долю в причинах сверяем с самими переводами: для каждого посредника считаем заново."""
+    seen = 0
+    for case in main_analysis.cases:
+        for name, role in case["roles"].items():
+            if case["kind"] != "Цепочка" or role != "посредник":
+                continue
+            got = [s for s in case["steps"] if s["receiver"] == name]
+            gave = [s for s in case["steps"] if s["sender"] == name]
+            share = round(100 * sum(s["amount"] for s in gave) / sum(s["amount"] for s in got))
+            spent = gave[-1]["time"].floor("min") - got[0]["time"].floor("min")
+            text = case["reasons"][name]
+            assert f"за {spent.seconds // 60} минут" in text and f"дальше ушло {share}% денег" in text, text
+            seen += 1
+    assert seen == 21
+
+
 def test_chain_with_split_and_merge():
     result = run([
         tx("S1", "10 10:00", "A", "B", 600_000),
@@ -61,6 +91,7 @@ def test_chain_with_split_and_merge():
     case = result.cases[0]
     assert case["kind"] == "Цепочка" and set(case["tx_ids"]) >= {"S1", "S2", "S3", "S4", "S5"}
     assert case["total"] == 600_000  # одни и те же деньги не считаем несколько раз
+    assert reasons(result, "S1")[0].endswith(": за 25 минут дальше ушло 97% денег")   # две части: 300 000 и 280 000
 
 
 # ---------- Круг ----------
@@ -344,6 +375,22 @@ def test_two_cities_there_and_back_is_one_case():
     assert kinds(calm) == [] and scores(calm)["G2"] == 40
 
 
+@pytest.mark.parametrize("amount", [10_000, 20_000, 900_000])
+def test_unknown_distance_is_never_a_scheme(amount):
+    """Кокшетау нет в таблице расстояний. Раньше программа считала, что до него 500 км, и давала 75."""
+    rows = [row | {"city": "Кокшетау"} if row["transaction_id"] == "G2" else row for row in cities(amount=amount)]
+    result = run(rows)
+    assert "Два города" not in kinds(result)
+    assert "Астана и Кокшетау за 30 минут, расстояние между ними неизвестно" in reasons(result, "G2")
+
+
+def test_unknown_distance_alone_is_a_low_risk():
+    rows = [row | {"city": "Кокшетау"} if row["transaction_id"] == "G2" else row for row in cities()]
+    assert scores(run(rows))["G2"] == 15
+    late = [row | {"city": "Кокшетау"} if row["transaction_id"] == "G2" else row for row in cities(minutes=31)]
+    assert scores(run(late))["G2"] == 0      # прошло больше получаса: говорить не о чем
+
+
 # ---------- Необычная сумма ----------
 
 def test_unusual_amount_found():
@@ -399,6 +446,60 @@ def test_no_text_promises_a_history_that_is_not_there(main_analysis):
     for case in main_analysis.cases:
         if case["kind"] == "Необычная сумма":
             assert ("для этого счёта" in case["title"]) == (sent[owner[case["tx_ids"][0]]] >= 4)
+
+
+# ---------- Счёт в нескольких делах ----------
+
+def moved(rows, days, **names):
+    """Те же переводы на несколько дней позже, с другими номерами и, если надо, с другими счетами."""
+    return [row | {"transaction_id": f"{row['transaction_id']}-{days}",
+                   "timestamp": row["timestamp"] + pd.Timedelta(days=days),
+                   "sender_account": names.get(row["sender_account"], row["sender_account"] + "x"),
+                   "receiver_account": names.get(row["receiver_account"], row["receiver_account"] + "x")}
+            for row in rows]
+
+
+def test_middleman_of_two_chains_gets_more():
+    one, two = run(chain()), run(chain() + moved(chain(), 3, A1="A1"))
+    assert (account(one, "A1")["score"], account(two, "A1")["score"]) == (90, 95)
+    assert account(two, "A2")["score"] == 90     # второй посредник есть только в одном деле
+    assert account(two, "A1")["reasons"][-1] == (
+        "Есть сразу в 2 делах: D01 посредник, D02 посредник, за это +5 к оценке")
+    assert not any("Есть сразу" in text for text in account(one, "A1")["reasons"])
+
+
+def test_possible_victim_never_becomes_high():
+    """Один и тот же человек первым отправил деньги в восьми цепочках: его могли обмануть восемь раз."""
+    rows = chain()
+    for days in range(2, 16, 2):
+        rows = rows + moved(chain(), days, A0="A0")
+    result = run(rows)
+    victim = account(result, "A0")
+    assert kinds(result).count("Цепочка") == 8 and victim["role"] == "источник"
+    assert victim["score"] == 69 and victim["level"] == "средний"
+    assert "Может быть жертвой" in victim["reasons"][0]
+    assert victim["reasons"][-1].startswith("Есть сразу в 8 делах: ") and "и другие, за это +15" in victim["reasons"][-1]
+
+
+def test_every_account_with_several_cases_in_the_real_file(main_analysis):
+    for connector in main_analysis.connectors:
+        row = account(main_analysis, connector["account"])
+        assert row["extra"] == 5 * (connector["count"] - 1)
+        assert all(case_id in row["reasons"][-1] for case_id in connector["case_ids"])
+        roles = {main_analysis.case(i)["roles"][connector["account"]] for i in connector["case_ids"]}
+        if roles <= {"источник", "получатель"} and row["role"] == "источник":
+            assert row["level"] == "средний"
+    others = set(main_analysis.accounts["account"]) - {x["account"] for x in main_analysis.connectors}
+    assert not main_analysis.accounts.set_index("account").loc[sorted(others), "extra"].any()
+
+
+def test_several_cases_never_change_the_level():
+    """Прибавка показывает, кого проверить раньше, но обвинить сама не может."""
+    from tracelite.scoring import extra_case_points, level
+    for score in range(101):
+        for n in range(1, 30):
+            total = score + extra_case_points(score, n)
+            assert score <= total <= 100 and (level(total) == "высокий") == (level(score) == "высокий")
 
 
 # ---------- Оценка ----------

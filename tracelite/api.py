@@ -44,10 +44,10 @@ def analyse(df):
     book = rules.Book(df)
     schemes, weak = rules.find_all(book)
     scores, reasons = scoring.score_transactions(book, schemes, weak)
-    accounts = pd.DataFrame(
-        scoring.score_accounts(book, schemes, scores, reasons),
-        columns=["account", "score", "level", "role", "reasons", "n_in", "n_out", "sum_in", "sum_out"])
     cases = case_tools.build_cases(book, schemes, scores)
+    accounts = pd.DataFrame(
+        scoring.score_accounts(book, schemes, cases, scores, reasons),
+        columns=["account", "score", "extra", "level", "role", "reasons", "n_in", "n_out", "sum_in", "sum_out"])
     account_scores = dict(zip(accounts["account"], accounts["score"]))
     tx = add_results(df, book, scores, reasons, cases)
     accounts["group_id"] = group_numbers(tx, book.shops, accounts["account"])

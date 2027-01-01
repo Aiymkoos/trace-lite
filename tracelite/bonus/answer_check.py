@@ -114,6 +114,8 @@ FROM_RECEIVER = re.compile(r"\bполучил[^.;]*\bот\s+(?:\w+\s+)?полу�
 RECEIVER_COLLECTED = re.compile(r"\bполучатель\b(?:\s+\w+){0,4}\s+собрал", re.IGNORECASE)
 INSTRUCTION = re.compile(r"\bстрок\w+\s+[«\"]", re.IGNORECASE)
 PAUSE = re.compile(r"\bчерез(?:\s+\d+\s+(?:минут|час|д(?:ень|ня|ней)\b)\w*)+", re.IGNORECASE)
+SPEED = re.compile(r"\bза(?:\s+\d+\s+(?:минут|час|д(?:ень|ня|ней)\b)\w*)+|\d+\s*%", re.IGNORECASE)
+SHARE = re.compile(r"\d+% полученного")
 MOST = re.compile(r"\bбольше\s+все(?:х|го)\b", re.IGNORECASE)
 FROM_MANY = re.compile(r"\b(?:получ|приш|поступ)[^.,;]*?\bот\s+(\d+)\s+(?:разн\w+\s+)?счет", re.IGNORECASE)
 SAME = re.compile(r"одинаков", re.IGNORECASE)
@@ -406,9 +408,16 @@ def check_comparisons(marked, ids, facts):
         problems.append("чуть ниже круглой границы не все суммы")
     # «Через 13 минут он отправил дальше (T000748)», хотя 13 минут прошло перед другим шагом.
     known = {x for t in named for pause in t.pauses for x in read_measures(pause)}
+    speed = {x for t in named for x in read_measures(t.reasons)}  # «за 27 минут дальше ушло 96% денег»
+    known |= speed if "дальше" in marked else set()
     for pause in PAUSE.findall(marked):
         if named and not read_measures(pause) <= known:
             problems.append(f"{pause.strip()}: у {', '.join(ids)} другое время после прошлого шага")
+    # «За 27 минут дальше ушло 96% (T000749)», хотя это сказано про T000744.
+    speed |= read_measures(facts.reasons) | {x for share in SHARE.findall(facts.text) for x in read_measures(share)}
+    for said in SPEED.findall(marked):
+        if named and not read_measures(said) <= speed:
+            problems.append(f"{said.strip()}: в фактах это не про {', '.join(ids)}")
     # «Деньги ушли дальше через минуту (T000213)», хотя это другой перевод чужой ночной серии.
     if named and "дальше" in marked and not any(
             t.sent_on for t in facts.operations.values() if t in named or t.sender == me):

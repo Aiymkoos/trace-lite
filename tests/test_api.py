@@ -33,7 +33,7 @@ def test_no_forbidden_words(main_analysis):
 def test_columns(main_df, main_analysis):
     assert list(main_analysis.tx.columns) == [*main_df.columns, "risk_score", "risk_level", "reasons", "case_ids"]
     assert list(main_analysis.accounts.columns) == [
-        "account", "score", "level", "role", "reasons", "n_in", "n_out", "sum_in", "sum_out", "group_id"]
+        "account", "score", "extra", "level", "role", "reasons", "n_in", "n_out", "sum_in", "sum_out", "group_id"]
     assert main_analysis.tx["risk_score"].between(0, 100).all()
 
 

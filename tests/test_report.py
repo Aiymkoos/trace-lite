@@ -58,7 +58,8 @@ def test_reason_in_a_case_is_about_this_case(main_analysis, printed):
     """D11 это ночная серия, а раньше там писали про круг и про счёт-сборщик."""
     case_pdf(main_analysis, "D11")
     text = " ".join(printed).replace("\u00a0", " ")
-    assert "Отправил ночью подряд 5 переводов разным людям на 502 300 ₸. Оценка из дела D10" in text
+    assert ("Отправил ночью подряд 5 переводов разным людям на 502 300 ₸. Оценка из дела D10. "
+            "+10 за участие в нескольких делах") in text
     assert "Получил ночью 72 200 ₸. Оценка из дела D08" in text
     assert "круга" not in text and "сборщик" not in text
 
@@ -67,22 +68,25 @@ def test_every_case_explains_its_accounts(main_analysis):
     """Во всех 112 строках причина про это дело, а чужая оценка подписана номером дела."""
     words = {"Цепочка": "цепочке", "Круг": "круга", "Сборщик": "собр|сборщик", "Под порог": "чуть ниже",
              "Ночная серия": "ночью", "Два города": "Перевод T|этот перевод", "Необычная сумма": "Перевод T|этот перевод"}
-    scores = dict(zip(main_analysis.accounts["account"], main_analysis.accounts["score"]))
+    accounts = main_analysis.accounts.set_index("account")
     for case in main_analysis.cases:
         assert set(case["reasons"]) == set(case["points"]) == set(case["accounts"])
         for account in case["accounts"]:
             assert re.search(words[case["kind"]], case["reasons"][account], re.IGNORECASE), case["reasons"][account]
-            origin = score_origin(main_analysis, case, account, scores[account])
-            source = main_analysis.case(origin[-3:]) if "дела" in origin else None
+            score, extra = accounts.loc[account, ["score", "extra"]]
+            origin = score_origin(main_analysis, case, account, score, extra)
+            source = re.search(r"из дела (D\d+)", origin)
             if source:
-                assert source["points"][account] == scores[account]
+                assert main_analysis.case(source[1])["points"][account] == score - extra
             else:
-                assert scores[account] in (0, case["points"][account]) or "за другие переводы" in origin
+                assert score - extra in (0, case["points"][account]) or "за другие переводы" in origin
+            assert (f"+{extra} за участие" in origin) == (extra > 0)
 
 
 def test_every_transaction_has_a_reason(main_analysis, printed):
     account_pdf(main_analysis, "ACC0162")
-    assert "Главная причина" in printed and printed.count("Звено цепочки из 5 переводов") == 2
+    text = " ".join(printed)
+    assert "Главная причина" in printed and text.count("Звено цепочки из 5 переводов: за ") == 2, text
 
 
 def test_partial_reason_says_how_many(main_analysis, printed):

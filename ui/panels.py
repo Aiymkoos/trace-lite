@@ -391,7 +391,8 @@ def case_tools():
     with left:
         st.subheader("Счёт в деле " + case["id"] if case else "Счёт из выписки")
         scores = dict(zip(result.accounts.account, result.accounts.score))
-        riskiest = max(range(len(accounts)), key=lambda i: scores[accounts[i]])   # с него и начинают проверку
+        here = case["points"] if case else {}     # сначала главный в этом деле, а не тот, кто отличился в другом
+        riskiest = max(range(len(accounts)), key=lambda i: (here.get(accounts[i], 0), scores[accounts[i]]))
         # Начальное значение задаём, только если счёт ещё не выбран на графе.
         start = {} if key in state else {"index": riskiest}
         account = st.selectbox("Счёт для подробного разбора", accounts, key=key, **start)

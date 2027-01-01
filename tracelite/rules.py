@@ -18,7 +18,8 @@ import numpy as np
 import pandas as pd
 
 from . import config as c
-from .words import clock, count, minutes, money, of_accounts, of_transfers, times, transfers
+from .words import (clock, count, minutes, minutes_between, money, of_accounts, of_transfers, passed_on_text, span,
+                    times, transfers)
 
 
 class Tx(NamedTuple):
@@ -46,6 +47,10 @@ class Scheme:
     reason: str          # причина, которую увидит аналитик у операции
     roles: dict          # счёт -> роль
     facts: dict = field(default_factory=dict)  # числа для заголовков и пояснений
+    details: dict = field(default_factory=dict)  # номер операции -> её причина, если у операций схемы они разные
+
+    def reason_for(self, row):
+        return self.details.get(row, self.reason)
 
 
 class Book:
@@ -232,7 +237,7 @@ def find_chains(book, in_circles):
     for part in nx.connected_components(links):
         rows = sorted(part)
         if max(depth[row] for row in rows) >= c.CHAIN_MIN_LENGTH:
-            schemes.append(make_chain(book, rows))
+            schemes.append(make_chain(book, rows, next_rows))
         else:
             weak += [Weak(row, "pass_through", "Деньги пришли и почти сразу ушли дальше")
                      for row in rows]
@@ -276,7 +281,7 @@ def chain_depths(next_rows, links):
     return depth
 
 
-def make_chain(book, rows):
+def make_chain(book, rows, next_rows):
     txs = [book.txs[row] for row in rows]
     senders, receivers = {t.sender for t in txs}, {t.receiver for t in txs}
     roles = {}
@@ -285,7 +290,17 @@ def make_chain(book, rows):
             roles[account] = c.MIDDLEMAN
         else:
             roles[account] = c.SOURCE if account in senders else c.RECEIVER
-    return Scheme(c.CHAIN, rows, f"Звено цепочки из {of_transfers(len(rows))}", roles)
+    reason = f"Звено цепочки из {of_transfers(len(rows))}"
+    details = {t.row: f"{reason}: {what_happened_next(book, txs[0], t, next_rows)}" for t in txs}
+    return Scheme(c.CHAIN, rows, reason, roles, details=details)
+
+
+def what_happened_next(book, first, t, next_rows):
+    """Как быстро и какая доля денег ушла дальше. У последнего звена: за сколько деньги до него дошли."""
+    parts = [book.txs[row] for row in sorted(next_rows.get(t.row, ()))]
+    if not parts:
+        return f"деньги дошли сюда за {span(minutes_between(first.time, t.time))} от первого перевода"
+    return passed_on_text(minutes_between(t.time, parts[-1].time), sum(x.amount for x in parts) / t.amount)
 
 
 # ---------- Сборщик ----------
@@ -409,14 +424,17 @@ def find_two_cities(book):
         checked = set()
         for before, now in zip(outgoing, outgoing[1:]):
             spent_min = max((now.time - before.time).total_seconds() / 60, 1)
-            if not too_fast(before.city, now.city, spent_min):
+            km = c.CITY_KM.get(frozenset((before.city, now.city)))
+            if not too_fast(before.city, now.city, spent_min, km):
                 continue
             t = now if now.city != home else before  # подозрителен перевод не из родного города
             if t.row in checked:
                 continue  # уехал и вернулся: это одна и та же операция, второй раз не считаем
             checked.add(t.row)
             text = f"{before.city} и {now.city} за {minutes(round(spent_min))}"
-            if book.ratio[t.row] >= c.CITY_MIN_RATIO:
+            if km is None:  # не знаем расстояния, значит, не знаем и скорости: это повод проверить, а не схема
+                weak.append(Weak(t.row, "unknown_cities", f"{text}, расстояние между ними неизвестно"))
+            elif book.ratio[t.row] >= c.CITY_MIN_RATIO:
                 schemes.append(Scheme(
                     c.CITIES, [t.row], f"{text}, и сумма {ratio_text(book, t)}",
                     {sender: c.SENDER}, {"where": text}))
@@ -431,10 +449,12 @@ def home_city(outgoing):
     return min(cities, key=lambda city: (-cities[city], city), default="")
 
 
-def too_fast(city_a, city_b, spent_min):
+def too_fast(city_a, city_b, spent_min, km):
+    """km: расстояние или None, если такой пары городов нет в таблице."""
     if not city_a or not city_b or city_a == city_b:
         return False
-    km = c.CITY_KM.get(frozenset((city_a, city_b)), c.UNKNOWN_CITY_KM)
+    if km is None:
+        return spent_min <= c.UNKNOWN_CITY_MIN
     return km / (spent_min / 60) > c.MAX_SPEED_KMH
 
 

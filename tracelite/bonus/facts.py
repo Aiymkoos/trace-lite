@@ -7,7 +7,7 @@ import re
 
 from .. import config as c
 from ..rules import is_night
-from ..words import clock, count, day, minutes, money, transfers
+from ..words import clock, count, day, minutes_between, money, span, transfers
 from .answer_check import ORDER, Facts, Operation, find_names
 from .report import account_transactions, find_account
 
@@ -228,14 +228,8 @@ def pauses(case):
 
 
 def pause_text(before, now):
-    """Сколько прошло после прошлого шага. Считаем по часам и минутам, которые видны на экране."""
-    spent = int((now.floor("min") - before.floor("min")).total_seconds() // 60)
-    hours, rest = divmod(spent, 60)
-    if hours < 2:
-        return f"через {minutes(spent)}"
-    if hours < 48:
-        return f"через {count(hours, 'час', 'часа', 'часов')} {minutes(rest)}"
-    return f"через {count(hours // 24, 'день', 'дня', 'дней')}"
+    """Сколько прошло после прошлого шага."""
+    return f"через {span(minutes_between(before, now))}"
 
 
 def cases_with(analysis, account):

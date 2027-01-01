@@ -126,18 +126,21 @@ def whose_reason(tx_ids, total):
 
 
 def write_roles(sheet, analysis, case):
-    scores = dict(zip(analysis.accounts["account"], analysis.accounts["score"]))
-    rows = [[a, case["roles"][a], scores[a], case["reasons"][a] + score_origin(analysis, case, a, scores[a])]
+    scores = dict(zip(analysis.accounts["account"], zip(analysis.accounts["score"], analysis.accounts["extra"])))
+    rows = [[a, case["roles"][a], scores[a][0], case["reasons"][a] + score_origin(analysis, case, a, *scores[a])]
             for a in case["accounts"]]
     sheet.table(["Счёт", "Роль", "Оценка", "Что делал в этом деле"], rows, [1.2, 1.2, 0.65, 3.82])
 
 
-def score_origin(analysis, case, account, score):
-    """Оценка у счёта одна на весь файл. Если она пришла не из этого дела, так и пишем."""
-    if score == case["points"][account]:
-        return ""
-    others = [other["id"] for other in analysis.cases if other["points"].get(account) == score]
-    return f". Оценка из дела {others[0]}" if others else ". Оценка за другие переводы счёта" if score else ""
+def score_origin(analysis, case, account, score, extra):
+    """Оценка у счёта одна на весь файл. Если она пришла не из этого дела или выросла из-за других дел, так и пишем."""
+    own = score - extra
+    others = [other["id"] for other in analysis.cases if other["points"].get(account) == own]
+    if own in (0, case["points"][account]):
+        text = ""
+    else:
+        text = f". Оценка из дела {others[0]}" if others else ". Оценка за другие переводы счёта"
+    return text + (f". +{extra} за участие в нескольких делах" if extra else "")
 
 
 def period(case):

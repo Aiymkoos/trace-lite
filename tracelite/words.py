@@ -57,6 +57,27 @@ def minutes(n):
     return count(n, "минуту", "минуты", "минут")
 
 
+def minutes_between(before, now):
+    """Сколько минут прошло. Считаем по часам и минутам, которые видны на экране, без секунд."""
+    return int((now.floor("min") - before.floor("min")).total_seconds() // 60)
+
+
+def span(n):
+    """Сколько прошло: «27 минут», «3 часа 5 минут», «2 дня»."""
+    hours, rest = divmod(n, 60)
+    if hours < 2:
+        return minutes(n)
+    if hours < 48:
+        return f"{count(hours, 'час', 'часа', 'часов')} {minutes(rest)}"
+    return count(hours // 24, "день", "дня", "дней")
+
+
+def passed_on_text(spent, share):
+    """Что стало с полученными деньгами: «за 27 минут дальше ушло 96% денег»."""
+    when = f"за {span(spent)}" if spent else "в ту же минуту"
+    return f"{when} дальше ушло {round(100 * share)}% денег"
+
+
 def day(time):
     return f"{time.day} {MONTHS[time.month - 1]}"
 

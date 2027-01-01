@@ -179,8 +179,8 @@ def test_case_opens_with_its_riskiest_account(result, case_id, account):
     app.session_state["selected"] = case_id
     app.run()
     shown = next(s for s in app.selectbox if s.label == "Счёт для подробного разбора").value
-    scores = dict(zip(result.accounts.account, result.accounts.score))
-    assert shown == account and scores[shown] == max(scores[a] for a in result.case(case_id)["accounts"])
+    points = result.case(case_id)["points"]
+    assert shown == account and points[shown] == max(points.values())
 
 
 def test_group_graph_shows_every_account_of_the_group(result):
