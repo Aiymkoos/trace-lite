@@ -151,7 +151,7 @@ def test_question_goes_to_ask_and_the_topic_is_visible(monkeypatch):
 def test_hidden_personal_data_is_told_next_to_the_answer():
     """Спрашиваем по-настоящему, только ИИ выключен: что скрыто, видно и тогда."""
     app = open_case()
-    assert any("Редкое имя она может не узнать" in c.value for c in app.caption)
+    assert any("ИИ видит только слова из словаря" in c.value for c in app.caption)
     app.text_input[0].set_value("Чем живёт Айгерим Серикова, 8 777 123 45 67?")
     press(app, "Спросить")
     assert any("До отправки в ИИ скрыто: имя, телефон." in c.value for c in app.caption)
