@@ -161,6 +161,17 @@ def neighbours(result, account, depth):
                       for e in sorted(network["edges"], key=lambda e: -e["max_score"])], hide_index=True)
 
 
+def skipped_rows(skipped, taken=None):
+    """Какие строки файла не взяли и почему. Молчать нельзя: без строки цепочка могла порваться."""
+    if not skipped:
+        return
+    rest = "" if taken is None else f" Остальные посчитаны: {taken}."
+    st.warning(f"Пропущено строк с ошибками: {len(skipped)}.{rest}", icon=":material/warning:")
+    with st.container(height=260 if len(skipped) > 8 else "content", border=False):
+        st.text("\n".join(skipped))
+    st.caption("Исправьте эти строки в файле и загрузите его снова, чтобы они тоже попали в расчёт.")
+
+
 def enriched():
     state = st.session_state
     state.enriched += 1
@@ -183,6 +194,8 @@ def quality_source():
             else:
                 enriched()
                 st.rerun()
+        if "quality" in state:
+            skipped_rows(state.quality.skipped)
 
 
 def wallets():
@@ -194,13 +207,16 @@ def wallets():
         demo = st.button("Пример с кошельками")
         if upload or demo:
             try:
-                state.links = backend.wallets(state.dataset, backend.CRYPTO if demo else source.getvalue())
+                state.links, state.wallet_skipped = backend.wallets(
+                    state.dataset, backend.CRYPTO if demo else source.getvalue())
                 state.wallet_checked = True
             except ValueError as exc:
                 st.error(str(exc))
             else:
                 enriched()
                 st.rerun()
+        if state.get("wallet_checked"):
+            skipped_rows(state.get("wallet_skipped"))
         if state.links:
             st.write("Вероятные связи найдены в делах " + ", ".join(sorted({l["case_id"] for l in state.links})))
             st.caption("Откройте такое дело и нажмите «Кошельки» над графом.")

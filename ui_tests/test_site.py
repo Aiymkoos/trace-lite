@@ -110,6 +110,25 @@ def test_upload_recovery_and_new_session(monkeypatch, sample):
     assert app.session_state.selected is None and app.session_state.pdf is None
 
 
+def test_skipped_rows_are_shown(monkeypatch, sample):
+    """Файл с плохой строкой открывается, а номер строки и причина видны сразу."""
+    import io
+    import streamlit as st
+    lines = sample.original.head(30).to_csv(index=False).splitlines()
+    lines[7] = lines[7].replace("2026-", "в прошлом году ", 1)
+    upload = io.BytesIO("\n".join(lines).encode("utf-8"))
+    upload.name = "upload.csv"
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: upload)
+    app = AppTest.from_file("app.py", default_timeout=45).run()
+    app.button[0].click().run()
+    assert not app.warning
+    open_csv(app).click().run()
+    assert not app.exception and not app.error
+    assert app.session_state.dataset.summary["transactions"] == 29
+    assert app.warning[0].value == "Пропущено строк с ошибками: 1. Остальные посчитаны: 29."
+    assert any(t.value.startswith("Строка 8: не понятна дата «в прошлом году") for t in app.text)
+
+
 def test_template_is_labelled(monkeypatch):
     monkeypatch.setenv("TRACE_AI_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("TRACE_AI_TIMEOUT", "0.2")
@@ -164,7 +183,7 @@ def test_component_only_restores_a_transfer_of_the_same_case(sample, monkeypatch
     event.update(txId="T000277", walletMode=True)
     component.receive("desk")
     assert state.selected_tx is None and not state.wallet_mode
-    state.links = backend.wallets(sample, backend.CRYPTO)
+    state.links, _ = backend.wallets(sample, backend.CRYPTO)
     wallet = state.links[0]
     event.update(caseId=wallet["case_id"], txId=wallet["crypto_tx_id"])
     component.receive("desk")

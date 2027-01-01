@@ -1,9 +1,11 @@
-"""Чтение CSV. Плохой файл не роняет программу, а даёт список понятных фраз."""
+"""Чтение CSV. Плохая строка пропускается с номером и причиной, а плохой файл даёт список понятных фраз."""
 import csv
 import io
 import math
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
+from itertools import islice
 from pathlib import Path
 
 import pandas as pd
@@ -18,18 +20,33 @@ class LoadResult:
     errors: list = field(default_factory=list)
     df: pd.DataFrame = None
     summary: dict = field(default_factory=dict)
+    skipped: list = field(default_factory=list)  # пропущенные строки: «Строка 17: сумма не число «много».»
 
 
 def load_csv(file):
     """Читает файл с переводами. file: путь, байты или открытый файл (как в Streamlit)."""
-    header, rows, errors = read_table(file, config.REQUIRED_COLUMNS)
+    return load_table(file, config.REQUIRED_COLUMNS, "transaction_id", parse_transaction, summarize)
+
+
+def load_table(file, required, id_column, parse, summary):
+    """Общая загрузка для переводов и крипто. Плохие строки пропускаем, если их немного."""
+    header, rows, bad, errors = read_table(file, required)
     if errors:
         return LoadResult(False, errors)
-    errors = check_rows(rows, "transaction_id", parse_transaction)
+    total = len(rows) + len(bad)
+    rows, errors = check_rows(rows, bad, id_column, parse)
+    skipped = [f"Строка {line}: {'; '.join(bad[line])}." for line in sorted(bad)]
+    if not errors and too_many(len(skipped), total):
+        errors = [f"Плохих строк слишком много: {len(skipped)} из {total}. Исправьте файл и загрузите снова."]
     if errors:
-        return LoadResult(False, errors)
-    df = pd.DataFrame([values for _, values in rows], columns=header)
-    return LoadResult(True, [], df, summarize(df))
+        return LoadResult(False, errors + shorten(skipped))
+    df = pd.DataFrame(rows, columns=header)
+    return LoadResult(True, [], df, summary(df), skipped)
+
+
+def too_many(bad, total):
+    """Без пятой части строк цепочки рвутся, и оценкам верить нельзя. В коротком файле три строки прощаем."""
+    return bad == total or bad > max(config.MAX_BAD_SHARE * total, config.BAD_ROWS_ALLOWED)
 
 
 def summarize(df):
@@ -46,19 +63,17 @@ def summarize(df):
 # ---------- Файл -> строки таблицы ----------
 
 def read_table(file, required):
-    """Возвращает колонки, строки [(номер строки в файле, словарь)] и ошибки."""
+    """Возвращает колонки, строки [(номер строки в файле, словарь)], плохие строки {номер: [причины]}
+    и ошибки, из-за которых файл не прочитать совсем."""
     try:
         text = decode(read_bytes(file))
     except OSError:
-        return [], [], ["Файл не открылся. Проверьте, что он существует и не занят другой программой."]
+        return [], [], {}, ["Файл не открылся. Проверьте, что он существует и не занят другой программой."]
     if text is None:
-        return [], [], ["Это не CSV. Сохраните таблицу в формате CSV (UTF-8) и загрузите снова."]
+        return [], [], {}, ["Это не CSV. Сохраните таблицу в формате CSV (UTF-8) и загрузите снова."]
     if not text.strip():
-        return [], [], ["Файл пустой."]
-    try:
-        return split_rows(text, required)
-    except csv.Error:
-        return [], [], ["Не получилось разобрать файл как CSV. Проверьте кавычки и разделители."]
+        return [], [], {}, ["Файл пустой."]
+    return split_rows(text, required)
 
 
 def read_bytes(file):
@@ -87,9 +102,11 @@ def decode(data):
 def split_rows(text, required):
     first_line = text.lstrip().splitlines()[0]
     separator = max(",;\t", key=first_line.count)  # Excel пишет «;», а из таблицы копируют с табуляцией
-    reader = csv.reader(io.StringIO(text, newline=""), delimiter=separator)
-    header, rows, errors = None, [], []
-    for cells in reader:
+    header, rows, bad = None, [], {}
+    for line, cells in read_records(text, separator):
+        if cells is None:
+            bad[line] = ["не закрыта кавычка"]
+            continue
         # Невидимый знак внутри номера сделал бы из одного счёта два разных.
         cells = [without_invisible(cell).strip() for cell in cells]
         if not any(cells):
@@ -98,19 +115,49 @@ def split_rows(text, required):
             header = [normal_name(cell, required) for cell in cells]
             errors = check_header(header, required)
             if errors:
-                return [], [], errors
+                return [], [], {}, errors
         elif len(cells) != len(header):
-            errors.append(f"Строка {reader.line_num}: значений {len(cells)}, а колонок {len(header)}.")
+            bad[line] = [f"значений {len(cells)}, а колонок {len(header)}"]
         else:
             values = dict(zip(header, cells))
             values.pop("", None)  # лишний разделитель в конце каждой строки
             values["_comma_decimals"] = separator != ","
-            rows.append((reader.line_num, values))
-    if errors:
-        return [], [], shorten(errors)
-    if not rows:
-        return [], [], ["В файле есть заголовок, но нет ни одной операции."]
-    return [name for name in header if name], rows, []
+            rows.append((line, values))
+    if header is None:
+        return [], [], {}, ["Не получилось разобрать файл как CSV. Проверьте кавычки и разделители."]
+    if not rows and not bad:
+        return [], [], {}, ["В файле есть заголовок, но нет ни одной операции."]
+    return [name for name in header if name], rows, bad, []
+
+
+def read_records(text, separator):
+    """По очереди отдаёт (номер строки, ячейки). Вместо ячеек None, если в строке не закрыта кавычка.
+
+    Из-за такой кавычки csv считает весь файл ниже одной ячейкой, и операции пропали бы молча.
+    Поэтому портим только эту строку и читаем дальше со следующей.
+    """
+    lines = io.StringIO(text, newline="").readlines()
+    start, columns = 0, None
+    while start < len(lines):
+        reader = csv.reader(islice(lines, start, None), delimiter=separator)
+        first = start
+        try:
+            for cells in reader:
+                end = start + reader.line_num
+                if columns and swallowed(lines[first + 1:end], separator, columns):
+                    raise csv.Error
+                columns = columns or len(cells)
+                yield first + 1, cells
+                first = end
+            return
+        except csv.Error:
+            yield first + 1, None
+            start = first + 1
+
+
+def swallowed(lines, separator, columns):
+    """Внутри одной ячейки оказались целые строки таблицы. Обычный перенос строки в тексте сюда не попадает."""
+    return any(line.count(separator) >= columns - 1 for line in lines)
 
 
 def normal_name(name, required):
@@ -131,9 +178,9 @@ def check_header(header, required):
 
 # ---------- Проверка значений ----------
 
-def check_rows(rows, id_column, parse):
-    """Переводит тексты в числа и даты прямо в rows. Возвращает фразы об ошибках."""
-    errors, seen = [], {}
+def check_rows(rows, bad, id_column, parse):
+    """Переводит тексты в числа и даты. Возвращает хорошие строки и ошибки файла, а причины плохих пишет в bad."""
+    good, seen = [], {}
     for line, values in rows:
         problems = parse(values, values.pop("_comma_decimals"))
         key = values[id_column]
@@ -141,27 +188,37 @@ def check_rows(rows, id_column, parse):
             problems.append(f"пустой {id_column}")
         elif key in seen:
             problems.append(f"{id_column} {key} уже был в строке {seen[key]}")
+        elif not problems:
+            seen[key] = line  # номер занимает только строка, которую взяли
+        if problems:
+            bad[line] = problems
         else:
-            seen[key] = line
-        errors += [f"Строка {line}: {problem}." for problem in problems]
-    return drop_time_zone(rows) + shorten(errors)
+            good.append((line, values))
+    return drop_time_zone(good, bad)
 
 
-def drop_time_zone(rows):
+def drop_time_zone(rows, bad):
     """Время с пометкой пояса («+05:00», «Z») берём как написано, если пояс во всём файле один.
 
-    Разные пояса сравнивать нельзя: одинаковые часы на деле могут отличаться на пять часов.
+    Разные пояса сравнивать нельзя: одинаковые часы на деле могут отличаться на пять часов. Если другой пояс
+    всего у нескольких строк, пропускаем их. Если таких много, непонятно, какой пояс верный.
     """
-    zones = {}
+    zones = Counter(values["timestamp"].utcoffset() for _, values in rows)
+    main = max(zones, key=zones.get, default=None)
+    if len(rows) - zones[main] > config.MAX_BAD_SHARE * len(rows):
+        examples = {values["timestamp"].utcoffset(): f"строка {line}: {zone_name(values['timestamp'])}"
+                    for line, values in reversed(rows)}
+        listed = ", ".join(sorted(examples.values(), key=lambda text: int(text.split()[1][:-1]))[:3])
+        return [], [f"Время записано в разных часовых поясах ({listed}). Приведите его к одному поясу."]
+    usual = next((zone_name(v["timestamp"]) for _, v in rows if v["timestamp"].utcoffset() == main), "")
+    good = []
     for line, values in rows:
         time = values["timestamp"]
-        if time is not None:
-            zones.setdefault(time.utcoffset(), f"строка {line}: {zone_name(time)}")
-            values["timestamp"] = time.replace(tzinfo=None)
-    if len(zones) < 2:
-        return []
-    examples = ", ".join(list(zones.values())[:3])
-    return [f"Время записано в разных часовых поясах ({examples}). Приведите его к одному поясу."]
+        if time.utcoffset() == main:
+            good.append(values | {"timestamp": time.replace(tzinfo=None)})
+        else:
+            bad[line] = [f"другой часовой пояс ({zone_name(time)}, а в файле {usual})"]
+    return good, []
 
 
 def zone_name(time):

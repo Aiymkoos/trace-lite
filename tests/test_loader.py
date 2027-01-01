@@ -1,4 +1,4 @@
-"""Плохие файлы: понятная фраза вместо падения."""
+"""Плохая строка пропускается с номером и причиной, а плохой файл даёт понятную фразу вместо падения."""
 import io
 
 import pandas as pd
@@ -41,10 +41,79 @@ def test_good_file():
     ("T2,2026-11-01 11:00:00,A,B,5000,card,Астана,давно", "Строка 3: возраст счёта не число"),
     ("T2,2026-11-01 11:00:00,A,B,5000", "Строка 3: значений 5, а колонок 8"),
 ])
-def test_bad_row(line, phrase):
+def test_bad_row_is_skipped_and_named(line, phrase):
     result = load(GOOD, line)
-    assert not result.ok and result.df is None
-    assert any(phrase in error for error in result.errors), result.errors
+    assert result.ok and result.errors == [], result.errors
+    assert result.df["transaction_id"].tolist() == ["T1"] and result.summary["transactions"] == 1
+    assert len(result.skipped) == 1 and phrase in result.skipped[0], result.skipped
+
+
+def test_good_file_has_nothing_skipped(main_df):
+    assert load_csv(DATA / "transactions.csv").skipped == [] and len(main_df) == 1000
+
+
+def test_all_problems_of_one_row_are_in_one_line():
+    result = load(GOOD, "T2,вчера,A,A,много,card,Астана,100")
+    assert result.skipped == ["Строка 3: не понятна дата «вчера»; сумма не число «много»; "
+                              "отправитель и получатель совпадают (A)."]
+
+
+def many(good, bad):
+    """Сначала хорошие строки, потом плохие."""
+    return load(*[GOOD.replace("T1", f"T{i}", 1) for i in range(good)],
+                *[f"X{i},вчера,A,B,5000,card,Астана,100" for i in range(bad)])
+
+
+@pytest.mark.parametrize("good, bad, ok", [
+    (80, 20, True), (79, 21, False),   # больше пятой части плохих: файл не берём
+    (1, 3, True), (1, 4, False),       # в коротком файле три строки прощаем
+    (0, 1, False),                     # считать нечего
+])
+def test_too_many_bad_rows(good, bad, ok):
+    result = many(good, bad)
+    assert result.ok == ok
+    if ok:
+        assert len(result.df) == good and len(result.skipped) == bad
+    else:
+        assert result.df is None
+        assert result.errors[0] == (f"Плохих строк слишком много: {bad} из {good + bad}. "
+                                    "Исправьте файл и загрузите снова.")
+        assert f"Строка {good + 2}: не понятна дата" in result.errors[1]
+
+
+def test_scores_do_not_depend_on_a_skipped_row(main_df):
+    """Плохая строка посреди настоящего файла: остальные операции получают те же оценки."""
+    lines = (DATA / "transactions.csv").read_text(encoding="utf-8").splitlines()
+    lines.insert(501, "СЛОМАНО,вчера,ACC0001,ACC0002,много,card,Астана,100")
+    result = load_csv("\n".join(lines).encode("utf-8"))
+    assert result.skipped == ["Строка 502: не понятна дата «вчера»; сумма не число «много»."]
+    pd.testing.assert_frame_equal(result.df, main_df)
+
+
+@pytest.mark.parametrize("broken", [
+    'T2,2026-11-01 11:00:00,A,B,5000,card,"Астана,100',       # кавычку открыли и забыли
+    'T2,2026-11-01 11:00:00,A,B,5000,card,Астана,"100',       # то же в последней колонке: ячеек ровно восемь
+    '"T2,2026-11-01 11:00:00,A,B,5000,card,Астана,100',
+])
+def test_open_quote_spoils_only_its_own_row(broken):
+    """Раньше весь файл ниже такой кавычки становился одной ячейкой, и операции могли пропасть."""
+    rest = [GOOD.replace("T1", f"T{i}", 1) for i in range(3, 3000)]
+    result = load(GOOD, broken, *rest)
+    assert result.ok and result.skipped == ["Строка 3: не закрыта кавычка."]
+    assert len(result.df) == 1 + len(rest)
+
+
+def test_line_break_inside_a_comment_is_fine():
+    result = load(GOOD + ',"две\nстроки"', GOOD.replace("T1", "T2", 1) + ",x", "T3,вчера,A,B,1,c,Астана,1,x",
+                  header=HEADER + ",комментарий")
+    assert result.ok and len(result.df) == 2
+    assert result.skipped == ["Строка 5: не понятна дата «вчера»."]   # номер строки как в самом файле
+
+
+def test_skipped_row_does_not_take_the_number():
+    """Первая T2 сломана и пропущена, поэтому вторая, верная, это не повтор."""
+    result = load(GOOD, "T2,вчера,A,B,5000,card,Астана,100", GOOD.replace("T1", "T2", 1))
+    assert result.df["transaction_id"].tolist() == ["T1", "T2"] and len(result.skipped) == 1
 
 
 @pytest.mark.parametrize("data, phrase", [
@@ -84,6 +153,12 @@ def test_mixed_time_zones_are_an_error(first, second):
     assert "в разных часовых поясах (строка 2: +05:00, строка 3: " in result.errors[0]
 
 
+def test_a_few_rows_in_another_time_zone_are_skipped():
+    result = load(*[at(f"T{i}", "2026-11-01T00:25:07+05:00") for i in range(9)], at("T9", "2026-11-01T00:25:07Z"))
+    assert result.ok and len(result.df) == 9
+    assert result.skipped == ["Строка 11: другой часовой пояс (+00:00, а в файле +05:00)."]
+
+
 @pytest.mark.parametrize("zone", ["Z", "+05:00", ""])
 def test_one_time_zone_is_taken_as_written(zone):
     result = load(at("T1", "2026-11-01T00:25:07" + zone), at("T2", "2026-11-01T01:00:00" + zone))
@@ -97,7 +172,7 @@ def test_missing_file():
 
 def test_not_more_than_ten_examples():
     result = load(*[f"T{i},вчера,A,B,5000,card,Астана,100" for i in range(50)])
-    assert len(result.errors) == 11 and "всего их 50" in result.errors[-1]
+    assert len(result.errors) == 12 and "всего их 50" in result.errors[-1]
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1251"])

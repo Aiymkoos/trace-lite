@@ -78,6 +78,7 @@ def upload():
     demo = start_screen()
     if not initial:
         next_step()
+        panels.skipped_rows(st.session_state.dataset.skipped, len(st.session_state.dataset.original))
     with st.container(key="traceImport") if initial else st.expander("Открыть другую выписку"):
         col, extra = st.columns([4, 1])
         with col:

@@ -1,7 +1,7 @@
 """Адаптер только для представления. Все оценки, причины и связи готовит tracelite.api."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dataclass_field
 from pathlib import Path
 import csv
 import io
@@ -104,6 +104,7 @@ class Dataset:
     summary: dict
     original: pd.DataFrame
     name: str
+    skipped: list = dataclass_field(default_factory=list)   # строки файла, которые не удалось прочитать
 
     def snapshot(self, links=(), quality=None):
         result = self.result
@@ -167,14 +168,14 @@ def load(source, name="transactions.csv"):
     data = api.load_csv(source)
     if not data.ok:
         raise ValueError("\n".join(data.errors))
-    return Dataset(api.analyse(data.df), data.summary, data.df, name)
+    return Dataset(api.analyse(data.df), data.summary, data.df, name, data.skipped)
 
 
 def wallets(dataset, source):
     loaded = api.load_crypto(source)
     if not loaded.ok:
         raise ValueError("\n".join(loaded.errors))
-    return api.link_wallets(dataset.result, loaded.df)
+    return api.link_wallets(dataset.result, loaded.df), loaded.skipped
 
 
 def quality(source):

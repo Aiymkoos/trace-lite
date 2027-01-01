@@ -1,6 +1,6 @@
 """Единственная точка входа для экрана (app.py). Всё нужное импортируйте отсюда."""
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pandas as pd
 
@@ -92,7 +92,7 @@ def check_quality(file):
     loaded = load_csv(file)
     if not loaded.ok:
         return Quality(False, loaded.errors)
-    return quality_tools.measure(loaded.df, analyse)
+    return replace(quality_tools.measure(loaded.df, analyse), skipped=loaded.skipped)
 
 
 account_groups = group_tools.describe_groups

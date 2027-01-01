@@ -24,6 +24,7 @@ class Quality:
     precision: float = None  # found / alarms: какая доля тревог верная
     missed: pd.DataFrame = None        # пропуски: помечены, но оценка ниже высокой
     false_alarms: pd.DataFrame = None  # ложные тревоги: не помечены, но оценка высокая
+    skipped: list = field(default_factory=list)  # пропущенные плохие строки: номер и причина
 
 
 def measure(df, analyse):

@@ -91,7 +91,14 @@ def test_dossier_with_everything(main_analysis, links):
 def test_bad_values(change, phrase):
     row = {"crypto_tx_id": "W1", "timestamp": "2026-11-10 12:00:00", "wallet": "WLT1", "amount_kzt": 5} | change
     result = load_crypto(as_file(pd.DataFrame([row])))
-    assert not result.ok and phrase in result.errors[0], result.errors
+    assert not result.ok and phrase in result.errors[1], result.errors   # строка одна, и та плохая
+
+
+def test_bad_wallet_row_is_skipped():
+    rows = [{"crypto_tx_id": f"W{i}", "timestamp": "2026-11-10 12:00:00", "wallet": "WLT1", "amount_kzt": 5}
+            for i in range(3)]
+    result = load_crypto(as_file(pd.DataFrame([*rows, rows[0] | {"crypto_tx_id": "W9", "wallet": ""}])))
+    assert result.ok and len(result.df) == 3 and result.skipped == ["Строка 5: пустой кошелёк."]
 
 
 def test_wrong_file():

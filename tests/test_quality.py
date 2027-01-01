@@ -43,6 +43,14 @@ def test_wrong_label_is_named():
     assert not result.ok and "BG0" in result.errors[0] and "«да»" in result.errors[0]
 
 
+def test_skipped_rows_are_reported():
+    df = table([]).assign(label="0")
+    df["amount"] = df["amount"].astype(object)
+    df.loc[3, "amount"] = "много"
+    result = check_quality(as_file(df))
+    assert result.ok and result.skipped == ["Строка 5: сумма не число «много»."]
+
+
 def test_nothing_to_divide():
     """Ни схем, ни тревог: честно говорим «не посчитать», а не 0% или 100%."""
     result = check_quality(as_file(table([]).assign(label="0")))

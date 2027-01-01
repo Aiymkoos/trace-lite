@@ -7,26 +7,21 @@
 from collections import defaultdict
 from datetime import timedelta
 
-import pandas as pd
-
 from .. import config as c
-from ..loader import LoadResult, amount_problems, check_rows, parse_field, parse_number, parse_time, read_table
+from ..loader import amount_problems, load_table, parse_field, parse_number, parse_time
 from ..words import minutes, money
 
 
 # ---------- Загрузка ----------
 
 def load_crypto(file):
-    """Проверяет файл так же строго, как основной: понятные фразы вместо падения."""
-    header, rows, errors = read_table(file, c.CRYPTO_COLUMNS)
-    if not errors:
-        errors = check_rows(rows, "crypto_tx_id", parse_crypto)
-    if errors:
-        return LoadResult(False, errors)
-    df = pd.DataFrame([values for _, values in rows], columns=header)
-    return LoadResult(True, [], df, {
-        "transactions": len(df), "wallets": df["wallet"].nunique(), "total": df["amount_kzt"].sum().item(),
-        "start": df["timestamp"].min(), "end": df["timestamp"].max()})
+    """Проверяет файл так же, как основной: плохие строки пропускает и называет."""
+    return load_table(file, c.CRYPTO_COLUMNS, "crypto_tx_id", parse_crypto, summarize)
+
+
+def summarize(df):
+    return {"transactions": len(df), "wallets": df["wallet"].nunique(), "total": df["amount_kzt"].sum().item(),
+            "start": df["timestamp"].min(), "end": df["timestamp"].max()}
 
 
 def parse_crypto(values, comma_decimals):

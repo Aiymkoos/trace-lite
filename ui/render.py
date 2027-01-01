@@ -50,7 +50,7 @@ def bundle(data=None, *, show=False):
 
 def sample():
     dataset = backend.load(backend.DEMO)
-    links = backend.wallets(dataset, backend.CRYPTO) if config.CRYPTO else []
+    links = backend.wallets(dataset, backend.CRYPTO)[0] if config.CRYPTO else []
     quality = backend.quality(backend.QUALITY) if config.QUALITY else None
     return dataset.snapshot(links, quality)
 
