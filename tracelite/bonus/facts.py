@@ -30,6 +30,7 @@ def collect_facts(analysis, account):
     by_time = list(tx.sort_values("timestamp", kind="stable").itertuples())
     top_senders, top_receivers = main_partners(came, "sender_account"), main_partners(went, "receiver_account")
     lines += [partners_text("от", came, "sender_account", top_senders),
+              *series_senders(analysis, account, row["reasons"], set(came["sender_account"])),
               partners_text("на", went, "receiver_account", top_receivers),
               *first_and_last(by_time), night_text(by_time), first_to_check(analysis, account, tx)]
     cases = cases_with(analysis, account)
@@ -91,6 +92,18 @@ def split_reasons(reasons):
     return tuple(in_full("; ".join(part)) for part in ([r for r in reasons if r not in aside], aside))
 
 
+def series_senders(analysis, account, reasons, everyone):
+    """От кого пришли переводы «под порог», если счёту платили и другие: модель приписывала эти переводы всем."""
+    if not any(re.match(r"Получил \d+ перевод\w* чуть ниже", reason) for reason in reasons):
+        return []
+    lines = []
+    for case in cases_with(analysis, account):
+        senders = list(dict.fromkeys(step["sender"] for step in case["steps"] if step["receiver"] == account))
+        if case["title"].startswith("Под порог") and senders and everyone - set(senders):
+            lines.append(f"Переводы чуть ниже границы из дела {case['id']} пришли только от {', '.join(senders)}.")
+    return lines
+
+
 def main_partners(tx, side):
     """С кем больше всего денег: {счёт: сумма}. Обычно он один, но суммы могут и совпасть."""
     sums = tx.groupby(side)["amount"].sum().round(2)
@@ -150,7 +163,12 @@ def first_to_check(analysis, account, tx):
     calm = "" if tx["risk_score"].max() >= c.MEDIUM_FROM else "Тревожных операций у счёта нет. "
     return (f"{calm}С чего начать проверку: операция {top['transaction_id']}, {top['sender_account']} "
             f"отправил {money(top['amount'])} на {top['receiver_account']}. "
-            f"Причина: {in_full('; '.join(top['reasons']))}.")
+            f"Причина: {in_full('; '.join(map(about_this_one, top['reasons'])))}.")
+
+
+def about_this_one(reason):
+    """Иначе модель относит сумму к соседней причине: «5 переводов ночью с суммой чуть ниже 100 000»."""
+    return reason.replace("Сумма чуть ниже", "у неё самой сумма чуть ниже")
 
 
 # Краткие причины человек поймёт, а модель понимала их неверно: «перевод от Актобе», «пришло от 11 счетов».

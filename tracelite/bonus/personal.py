@@ -1,8 +1,8 @@
-"""Убирает из текста личные данные, которые узнала, прежде чем его увидит модель.
+"""Убирает из текста личные данные, прежде чем его увидит модель.
 
-Телефон, почта, ИИН, карта и IBAN узнаются по виду. Имя по виду до конца не узнать: редкое имя с маленькой буквы
-похоже на обычное слово. Поэтому прячем с запасом, но обещать, что найдём каждое имя, нельзя. Об этом написано
-в README и рядом с полем вопроса.
+Телефон, почта, ИИН, карта и IBAN узнаются по виду, частые имена по списку. Полного списка имён не бывает,
+поэтому потом прячем и каждое слово, которого нет в словаре (vocabulary.py): редкого имени там нет.
+Дойти до модели может только имя с маленькой буквы, которое само обычное слово: «адам» по-казахски «человек».
 Номера счетов и операций (ACC0148, T000743) остаются: в них цифр меньше, чем в телефоне.
 """
 import re
@@ -10,6 +10,7 @@ import unicodedata
 
 from ..words import without_invisible
 from .questions import PERSON, SMALL_WORDS, WORD_STARTS
+from .vocabulary import WHOLE, is_known
 
 HIDDEN = "***"   # слова «имя» и «телефон» подсказали бы модели не ту тему
 LIMIT = 5000     # длиннее вопросы не пишут, а проверка такого текста занимает секунды
@@ -74,7 +75,7 @@ CAPITAL_NAMES = """
 айдар алма алтын али арай арман асыл ая бақыт бахыт батыр болат валя вера вова гена гүл дана дархан даша дәурен даурен дима
 дос думан жанат женя ким ли пак цой тен югай огай хан тлеуберді токтасын тоқтасын жулдыз жұлдыз инна ислам канат қанат катя коля кристина лена лев любовь майя маша мерей
 мира миша надежда настя оля паша петя рая роза роман света сәуле слава султан салтанат таня темір темир толқын толя улан ұлан
-шынар виктория
+шынар виктория добрыня жайна көркем родион снежана соня платон трофим тұрсын сырым мороз ткач гусь волк заяц салтан өтеген торгын
 """.split()
 # Окончания: русские падежи и казахские септіктер.
 CASES = (r"(?:[аяуюыиейь]|ом|ем|ой|ей|ью|ым|ую|ого|ому|[ндт][ыі]ң?|[ғгқк][ае]|[дтн][ае]н?|[мбп]ен)")
@@ -171,7 +172,9 @@ def find_names(text):
     def alone(i):
         """Похоже ли слово на имя само по себе."""
         word = plain[i]
-        if KNOWN_NAME.fullmatch(word) or NAME_LIKE.fullmatch(word) or capital[i] and CAPITAL_NAME.fullmatch(word):
+        if KNOWN_NAME.fullmatch(word) or capital[i] and CAPITAL_NAME.fullmatch(word):
+            return True
+        if NAME_LIKE.fullmatch(word) and not is_known(word):   # «жіберді» кончается как «Тлеуберді»
             return True
         if word.isascii() and latin_key(word) in LATIN_NAMES:
             return True
@@ -204,10 +207,29 @@ def touch(text, left, right):
     return re.fullmatch(r"[\s.]{1,3}", text[left.end():right.start()]) is not None
 
 
+# ---------- Слова, которых нет в словаре ----------
+
+CODE = re.compile(r"(?<!\w)(acc|[a-z]|[A-Z]{1,10})[-_]?\d+(?!\w)")   # ACC0148, T000743, D05, но не «aida95»
+
+
+def find_strangers(text):
+    """Отрезки со словами, которых программа не знает. Среди них и редкие имена: «загира», «john», «Мақсат»."""
+    codes = [code.span() for code in CODE.finditer(text) if latin_key(code[1]) not in LATIN_NAMES]
+    return [word.span() for word in re.finditer(r"[^\W\d_]{2,}", text)
+            if is_stranger(word[0].lower()) and not any(start <= word.start() < end for start, end in codes)]
+
+
+def is_stranger(word):
+    if word in WHOLE:
+        return False
+    plain = word.replace("ё", "е")
+    return bool(KNOWN_NAME.fullmatch(plain) or CAPITAL_NAME.fullmatch(plain)) or not is_known(word)
+
+
 # ---------- Готовые функции ----------
 
 def hide_personal(text):
-    """Возвращает текст без узнанных личных данных и список того, что скрыли: ["имя", "телефон"]."""
+    """Возвращает текст без личных данных и список того, что скрыли: ["имя", "телефон", "незнакомые слова"]."""
     if len(text) > LIMIT:
         text = re.sub(r"[\d\W_]+$", "", text[:LIMIT])   # не оставляем начало номера, разрезанного на границе
     text = without_invisible(unicodedata.normalize("NFKC", text))
@@ -227,9 +249,12 @@ def hide_personal(text):
     names = find_names(text)
     for start, end in reversed(names):
         text = text[:start] + HIDDEN + text[end:]
+    strangers = find_strangers(text)
+    for start, end in reversed(strangers):
+        text = text[:start] + HIDDEN + text[end:]
     mask = re.escape(HIDDEN)
     text = re.sub(rf"{mask}(?:[\s.]*{mask})+", HIDDEN, text)   # имя и фамилия: одна пометка
-    return text, list(dict.fromkeys(["имя"] * bool(names) + kinds))
+    return text, list(dict.fromkeys(["имя"] * bool(names) + kinds + ["незнакомые слова"] * bool(strangers)))
 
 
 class Pseudonyms:

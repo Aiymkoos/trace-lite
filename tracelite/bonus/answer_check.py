@@ -105,6 +105,8 @@ FEW = r"\bмал\w*\s+(?:\w+\s+){0,2}(?:операци|перевод|истор
 SIGNS = [re.compile(sign, re.IGNORECASE) for sign in (
     r"\bраз\w*\s+(?:выше|больше)|(?:больш|крупн|высок)\w*\s+сумм", rf"{FEW}|истории.*мало", r"\d+\s+дн[яе]", r"чуть\s+ниже",
     r"\bв\s+\d+\s+дел(?:е|ах)\b", r"\bперв\w+\s+отправител|\bисточник")]  # за это счёт мог и не получить баллов
+MANY_CASES = re.compile(r"\bв\s+\d+\s+дел(?:е|ах)\b", re.IGNORECASE)
+GROUNDS = re.compile(r"перевод|цепочк|круг|сбор|собра|сумм|отправил|получил|вывел|город|ноч|\bдн[яей]", re.IGNORECASE)  # за что дают баллы
 USUAL = re.compile(r"\bв\s+(\d+(?:,\d+)?)\s+раз\w*\s+(?:выше|больше)\s+обычн\w*(?:\s+сумм\w*)?\s+"
                    r"(?:в\s+(?:\w+\s+)?файле|для\s+((?:\w+\s+){0,2}(?:сч[её]та|отправителя|владельца)))", re.IGNORECASE)
 FEW_A_DAY = re.compile(rf"{FEW}\s+в\s+день(?!\s+перевод)", re.IGNORECASE)
@@ -112,7 +114,9 @@ AVERAGE = re.compile(r"\bсредн(?:ее|юю|ей|яя|его|ем|ую)\s+(?
 # Слова для check_series.
 SERIES = re.compile(r"\b(отправил|перев[её]л|получил)\w*\s+(\d+)\s+перевод\w*\s+чуть\s+ниже\s+(\d+)"
                     r"(?:\s*₸)?(?:,?\s+(?:всего|на\s+(?:общую\s+)?сумму)\s+(?:на\s+)?(\d+))?", re.IGNORECASE)
-NEAR = re.compile(r"\b(\d+)\s+перевод\w*[^,.;:]*?\bчуть\s+ниже\s+(?:круглой\s+границы\s+)?(\d+)", re.IGNORECASE)
+# «5 переводов ночью с суммой чуть ниже» это о всех пяти, а «5 переводов ночью и сумма чуть ниже» о самой операции.
+NEAR = re.compile(r"\b(\d+)\s+перевод\w*(?:(?!\sи\s+(?:\w+\s+){0,3}сумма\b)[^,.;:])*?\bчуть\s+ниже\s+"
+                  r"(?:круглой\s+границы\s+)?(\d+)", re.IGNORECASE)
 GAVE = re.compile(r"\bвывел|\bвывод|\bотправил|\bотправля|\bперев[её]л|\bпереводи", re.IGNORECASE)
 FROM_RECEIVER = re.compile(r"\bполучил[^.;]*\bот\s+(?:\w+\s+)?получател", re.IGNORECASE)
 RECEIVER_COLLECTED = re.compile(r"\bполучатель\b(?:\s+\w+){0,4}\s+собрал", re.IGNORECASE)
@@ -458,7 +462,11 @@ def check_cause(sentence, facts):
     if "операци" in before.lower() or find_names(before, facts.operations):
         return []  # это про оценку операции
     wrong = [sign for sign in SIGNS if sign.search(sentence, cause.start()) and not sign.search(facts.reasons)]
-    return [f"причина оценки счёта другая: {facts.reasons}"] if wrong else []
+    if wrong:
+        return [f"причина оценки счёта другая: {facts.reasons}"]
+    # «Оценка 85, потому что есть сразу в 2 делах, за это +5»: остальные 80 баллов не объяснены.
+    only_cases = MANY_CASES.search(sentence, cause.start()) and not GROUNDS.search(sentence, cause.start())
+    return [f"названа только прибавка за дела, а главная причина другая: {facts.reasons}"] if only_cases else []
 
 
 def check_usual(sentence, ids, facts):
