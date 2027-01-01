@@ -145,7 +145,7 @@ def test_question_goes_to_ask_and_the_topic_is_visible(monkeypatch):
     app.text_input[0].set_value("Куда ушли деньги?")
     press(app, "Спросить")
     assert calls == [("ACC0148", "Куда ушли деньги?")]
-    assert any(c.value == "Тема вопроса: куда деньги." for c in app.caption)
+    assert any(c.value == "Ответ о счёте ACC0148. Тема вопроса: куда деньги." for c in app.caption)
 
 
 def test_hidden_personal_data_is_told_next_to_the_answer():
@@ -166,7 +166,7 @@ def test_wrong_topic_is_corrected_without_ai(monkeypatch):
     press(app, "Спросить")
     next(s for s in app.selectbox if "Выберите тему" in s.label).select("Ночь").run()
     assert not app.exception and len(calls) == 1
-    assert any("Ночью" in t.value for t in app.text) and any(c.value == "Тема вопроса: ночь." for c in app.caption)
+    assert any("Ночью" in t.value for t in app.text) and any(c.value == "Ответ о счёте ACC0148. Тема вопроса: ночь." for c in app.caption)
 
 
 def test_ready_questions_do_not_need_ai(monkeypatch):
@@ -178,7 +178,7 @@ def test_ready_questions_do_not_need_ai(monkeypatch):
     for question, topic in backend.api.READY_QUESTIONS.items():
         app.get("button_group")[0].set_value([question]).run()
         assert not app.exception
-        assert any(c.value == f"Тема вопроса: {topic}." for c in app.caption), question
+        assert any(c.value == f"Ответ о счёте ACC0148. Тема вопроса: {topic}." for c in app.caption), question
         assert app.session_state.answer.account == "ACC0148"
 
 

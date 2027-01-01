@@ -190,6 +190,16 @@ dmitry ethan fatima george hannah isabella jack kevin laura lucas olivia patrick
 тулеуов сейтказиев байжанов мусабеков искаков нургалиев сарсенов жумабаев тлеубердин касенов
 """.split()
 ORDINARY_TOO = {"адам", "ли", "орал", "зима", "чёрный"}   # «человек», частица, город, время года, цвет
+# Эти 955 имён и фамилий собраны 2 января. Пройти могут только обычные слова и «каррера», похожая на «карьеру».
+OTHER_NAMES = (Path(__file__).parent / "names.txt").read_text(encoding="utf-8").split()
+ORDINARY_SURNAMES = set("""дүкен кеңес бөлек жасын долгих жила книга малый музыка неделя погода старик колесник кривой крутой
+луна серый каррера""".split())
+
+
+def test_hundreds_of_other_names_are_hidden():
+    """Раньше хватало любых окончаний, и «Капитолина» проходила как «капитал», а «Сатыбалды» как «сатып»."""
+    assert len(OTHER_NAMES) == 955
+    assert {name for name in OTHER_NAMES if HIDDEN not in hide_personal(f"что делал {name} ночью")[0]} <= ORDINARY_SURNAMES
 
 
 def test_dictionary_has_no_names_in_it():
@@ -229,7 +239,7 @@ def test_ordinary_words_are_not_hidden(text):
 
 
 def test_ordinary_questions_keep_their_words():
-    """322 вопросов с опечатками и на казахском. «Мира» и «Мақсат» это имена, остальное редкие слова или опечатки."""
+    """322 вопроса с опечатками и на казахском. «Мира» и «Мақсат» это имена, остальное редкие слова или опечатки."""
     lines = (Path(__file__).parent / "questions.txt").read_text(encoding="utf-8").splitlines()
     changed = {line.split("|")[0] for line in lines if hide_personal(line.split("|")[0])[1]}
     assert len(lines) == 322

@@ -284,8 +284,7 @@ def assistant(result, account):
         return None
     st.subheader(answer.label)
     st.text(answer.text)
-    if answer.note:
-        st.caption(answer.note)
+    st.caption(f"Ответ о счёте {account}. {answer.note}".strip())   # имя из вопроса могло быть скрыто, а ответ всегда об этом счёте
     if state.get("guessed"):
         topics = {topic.capitalize(): topic for topic in api.TOPIC_NAMES}
         st.selectbox("Вопрос понят не так? Выберите тему", list(topics), index=None, key="topic_" + place,

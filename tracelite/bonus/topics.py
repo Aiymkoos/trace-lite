@@ -11,7 +11,8 @@ from .. import config as c
 from ..words import capital, city_name, clock, count, day, money, transfers
 from .answer_check import find_names
 from .facts import (case_title, cases_with, first_and_last, first_operation, first_to_check, in_full, lines_about,
-                    main_partners, night_text, operation_line, partners_text, pause_text, some, template_text)
+                    main_partners, night_operations, night_text, operation_line, partners_text, pause_text, some,
+                    template_text)
 from .report import account_transactions, find_account
 
 CHANNELS = {"card": "карта", "mobile": "приложение", "web": "сайт", "atm": "банкомат"}
@@ -73,7 +74,10 @@ def first_or_last(analysis, account, place):
 
 
 def night(analysis, account):
-    return night_text(rows(history(analysis, account)[0]))
+    by_time = rows(history(analysis, account)[0])
+    if not night_operations(by_time):
+        return f"Ночью (с {c.NIGHT_FROM} до {c.NIGHT_TO} часов) у счёта {account} переводов нет."
+    return night_text(by_time)
 
 
 def order(analysis, account):

@@ -21,7 +21,7 @@ from ..words import without_invisible
 from .answer_check import check_answer
 from .facts import collect_facts, lines_about, template_text
 from .personal import Pseudonyms, hide_personal
-from .questions import is_about_guilt, ready_topic, topic_by_words
+from .questions import is_about_guilt, ready_topic, topic_by_words, without_blame
 from .report import find_account
 from .topics import TOPICS, answer_by_names, guilt, known_names
 
@@ -105,15 +105,19 @@ def ask(analysis, account, question, model=None):
         return explain(analysis, account, model)
     if topic := ready_topic(question):
         return answer_topic(analysis, account, topic)
+    about = without_blame(question)   # «мошенническая схема» -> «схема»
+    judge = " Мошенничество это или нет, решает человек." if about != question else ""
+    question = about
     if is_about_guilt(question):  # на такое модель не отвечает
         return by_program(analysis, account, guilt(analysis, account), "На такой вопрос ИИ не отвечает.")
     if text := answer_by_names(analysis, account, question):
         return by_program(analysis, account, text, "Номер из вопроса программа нашла сама.")
     if topic := topic_by_words(question):
-        return answer_topic(analysis, account, topic)
+        answer = answer_topic(analysis, account, topic)
+        return replace(answer, note=answer.note + judge)
     model = model or partial(ask_ollama, form=TOPIC_FORM)
     # Прячем во всём вопросе и только потом обрезаем: половину телефона по виду уже не узнать.
-    safe, hidden = hide_personal(whole.strip())
+    safe, hidden = hide_personal(without_blame(whole.strip()))
     note = f"До отправки в ИИ скрыто: {', '.join(hidden)}." if hidden else ""
     try:
         topic = model([{"role": "system", "content": TOPIC_RULES},
@@ -124,7 +128,7 @@ def ask(analysis, account, question, model=None):
         text = "Без ИИ на свободный вопрос не ответить. Вот что известно.\n" + template_text(analysis, account)
         return by_program(analysis, account, text, f"{error} {note}".strip())
     answer = answer_topic(analysis, account, topic, TOPIC_LABEL)
-    return replace(answer, note=f"{answer.note} {note}".strip())
+    return replace(answer, note=f"{answer.note}{judge} {note}".strip())
 
 
 def answer_topic(analysis, account, topic, label=PROGRAM_LABEL):

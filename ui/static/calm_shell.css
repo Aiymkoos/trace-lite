@@ -53,6 +53,10 @@
  .st-key-traceNav label[data-baseweb=radio] p{font-size:14px}
  .st-key-traceNext{padding:16px 18px}
 }
+/* Окно до 1440: ширина шага зависит от подписи, иначе «путь, причины, решение» вылезает за край кнопки. */
+@media(min-width:801px) and (max-width:1440px){
+ .st-key-traceNav label[data-baseweb=radio]{flex:1 1 auto}
+}
 /* Большой экран и проектор: меню читается из конца зала. */
 @media(min-width:1600px){
  .st-key-traceNav label[data-baseweb=radio] p{font-size:23px}
