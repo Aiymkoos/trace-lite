@@ -259,6 +259,8 @@ def assistant(result, account):
     with st.form("question_" + place):
         question = st.text_input("Свой вопрос", placeholder="Куда ушли деньги?")
         submit = st.form_submit_button("Спросить")
+        st.caption("Телефоны, почту, ИИН, номера карт и имена программа убирает до отправки в ИИ. "
+                   "Редкое имя она может не узнать, поэтому лучше пишите номер счёта.")
     if submit and not question.strip():
         st.info("Напишите вопрос, например: Куда ушли деньги?")
     elif submit:

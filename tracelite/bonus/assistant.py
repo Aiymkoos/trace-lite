@@ -2,6 +2,7 @@
 
 «Объясни»: модель пересказывает готовые факты (facts.py), а её слова сверяет с ними answer_check.py.
 Вопрос: модель называет только тему, а ответ собирает программа (topics.py).
+Личные данные до модели не доходят: их убирает personal.py.
 """
 import itertools
 import json
@@ -9,7 +10,7 @@ import os
 import re
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from http.client import HTTPException
 from urllib.error import HTTPError
@@ -19,6 +20,7 @@ from .. import config as c
 from ..words import without_invisible
 from .answer_check import check_answer
 from .facts import collect_facts, lines_about, template_text
+from .personal import Pseudonyms, hide_personal
 from .questions import is_about_guilt, ready_topic, topic_by_words
 from .report import find_account
 from .topics import TOPICS, answer_by_names, guilt, known_names
@@ -74,11 +76,13 @@ def explain(analysis, account, model=None):
                           "Объяснение без ИИ: у счёта нет высокого риска.")
     model = model or ask_ollama
     facts = collect_facts(analysis, account)
-    messages = [{"role": "system", "content": RULES}, {"role": "user", "content": f"Факты:\n{facts.text}\n\n{EXPLAIN}"}]
+    secret = Pseudonyms(facts.accounts)  # счёт в файле мог быть назван телефоном или именем человека
+    messages = [{"role": "system", "content": RULES},
+                {"role": "user", "content": f"Факты:\n{secret.hide(facts.text)}\n\n{EXPLAIN}"}]
     note = ""
     for _ in range(c.AI_ATTEMPTS):
         try:
-            text = right_case(clean(model(messages)), [*facts.accounts, *facts.operations])
+            text = right_case(secret.show(clean(model(messages))), [*facts.accounts, *facts.operations])
         except ModelError as error:
             note = str(error)
             break  # модель не запущена или не успела: второй раз будет то же самое
@@ -88,12 +92,13 @@ def explain(analysis, account, model=None):
         note = "Ответ ИИ не прошёл проверку: " + "; ".join(problems) + "."
         # Сам неверный ответ не показываем: увидев его, модель почти всегда писала то же самое.
         messages = [messages[0], {"role": "user", "content": f"{messages[1]['content']}\n\n{RETRY}: "
-                                  f"{'; '.join(problems)}. Ответь заново, только по фактам."}]
+                                  f"{secret.hide('; '.join(problems))}. Ответь заново, только по фактам."}]
     return by_program(analysis, account, template_text(analysis, account), note)
 
 
 def ask(analysis, account, question, model=None):
     """Свободный вопрос аналитика о счёте. Модель нужна, только чтобы понять, о чём он."""
+    whole = question
     question = right_case(question.strip()[:c.AI_MAX_QUESTION], known_names(analysis))
     if not question:
         return explain(analysis, account, model)
@@ -106,15 +111,19 @@ def ask(analysis, account, question, model=None):
     if topic := topic_by_words(question):
         return answer_topic(analysis, account, topic)
     model = model or partial(ask_ollama, form=TOPIC_FORM)
+    # Прячем во всём вопросе и только потом обрезаем: половину телефона по виду уже не узнать.
+    safe, hidden = hide_personal(whole.strip())
+    note = f"До отправки в ИИ скрыто: {', '.join(hidden)}." if hidden else ""
     try:
         topic = model([{"role": "system", "content": TOPIC_RULES},
-                       {"role": "user", "content": f"Вопрос: {question}\nНазови одну тему."}])
+                       {"role": "user", "content": f"Вопрос: {safe[:c.AI_MAX_QUESTION]}\nНазови одну тему."}])
         if topic not in TOPICS:
             raise ModelError("ИИ не понял вопрос.")
     except ModelError as error:
         text = "Без ИИ на свободный вопрос не ответить. Вот что известно.\n" + template_text(analysis, account)
-        return by_program(analysis, account, text, str(error))
-    return answer_topic(analysis, account, topic, TOPIC_LABEL)
+        return by_program(analysis, account, text, f"{error} {note}".strip())
+    answer = answer_topic(analysis, account, topic, TOPIC_LABEL)
+    return replace(answer, note=f"{answer.note} {note}".strip())
 
 
 def answer_topic(analysis, account, topic, label=PROGRAM_LABEL):

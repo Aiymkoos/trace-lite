@@ -7,7 +7,7 @@ from conftest import table, tx
 
 from tracelite.api import Answer, account_csv, account_pdf, analyse, case_pdf, explain, load_csv
 from tracelite.bonus.assistant import ModelError
-from tracelite.bonus.report import OPERATIONS_TITLE, node_color, score_origin
+from tracelite.bonus.report import OPERATIONS_TITLE, main_reasons, node_color, score_origin
 from tracelite.bonus.sheet import TABLE_SIZE, Sheet, cell_lines, split_lines, text_width
 
 
@@ -62,6 +62,14 @@ def test_reason_in_a_case_is_about_this_case(main_analysis, printed):
             "+10 за участие в нескольких делах") in text
     assert "Получил ночью 72 200 ₸. Оценка из дела D08" in text
     assert "круга" not in text and "сборщик" not in text
+
+
+def test_chain_is_the_first_reason_of_the_whole_case(main_analysis):
+    """Минуты и проценты у звеньев разные, но схема у них общая, и она стоит первой."""
+    for case in main_analysis.cases:
+        if case["kind"] == "Цепочка":
+            tx = main_analysis.tx[main_analysis.tx["transaction_id"].isin(case["tx_ids"])]
+            assert main_reasons(tx)[0] == f"Звено цепочки из {len(tx)} переводов", main_reasons(tx)
 
 
 def test_every_case_explains_its_accounts(main_analysis):

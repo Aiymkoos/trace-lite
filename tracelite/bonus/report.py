@@ -1,4 +1,6 @@
 """Бонус «Отчёт»: PDF и CSV по счёту и досье дела. Все функции возвращают байты для кнопки «Скачать»."""
+import re
+
 import pandas as pd
 
 from .. import config as c
@@ -108,12 +110,16 @@ def case_pdf(analysis, case_id, wallets=(), explanation=None):
     return sheet.to_pdf()
 
 
+# У каждого звена цепочки свои минуты и проценты. Они стоят в таблице операций, а здесь звенья считаем вместе.
+CHAIN_DETAILS = re.compile(r"(?<=переводов): (?:за \d|деньги дошли).*")
+
+
 def main_reasons(tx):
     """Самые частые причины операций дела: общая для всех схема окажется первой."""
     owners = {}
     for tx_id, texts in zip(tx["transaction_id"], tx["reasons"]):
         for text in texts:
-            owners.setdefault(text, []).append(tx_id)
+            owners.setdefault(CHAIN_DETAILS.sub("", text), []).append(tx_id)
     top = sorted(owners, key=lambda text: -len(owners[text]))[:c.MAX_REASONS]
     return [whose_reason(owners[text], len(tx)) + text for text in top]
 
