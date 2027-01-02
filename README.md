@@ -8,7 +8,7 @@ QUATATHON 2027, кейс 2.
 
 **Оценка — подсказка. Решение принимает человек.**
 
-[Видео, 3 минуты](https://youtu.be/rfXQY-sT368) · [Живое демо](https://tracelite.up.railway.app/) · [Описание решения, PDF](docs/TRACE-Lite.pdf)
+[Видео, 3 минуты](https://youtu.be/rfXQY-sT368) · [Живое демо](https://tracelite.up.railway.app/) · [Описание решения, PDF](docs/TRACE-Lite.pdf) · [Презентация финала, PDF](docs/TRACE-Lite-presentation.pdf)
 
 ## Запуск
 
@@ -336,6 +336,7 @@ tests/              проверки
 docs/backend.md     описание функций для экрана
 docs/ai-history.md  прошлые прогоны ИИ
 docs/TRACE-Lite.pdf  описание решения на 5 страниц
+docs/TRACE-Lite-presentation.pdf  презентация финала, 10 слайдов
 INTERFACE.md        как экран связан с расчётами
 ```
 
